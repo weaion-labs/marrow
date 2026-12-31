@@ -16,9 +16,14 @@ blood --version    # blood 0.0.25 (...)
 
 You also need Clang 16+ for linking.
 
-## 2. Run the examples
+## 2. Clone and run the examples
+
+Clone the repository and enter the **workspace root** (the folder that contains
+`workspace.blood`). Do not `cd marrow` again: that nested `marrow/` folder is the
+library package itself.
 
 ```sh
+git clone https://github.com/weaion-labs/marrow.git
 cd marrow
 blood test                 # builds deps and runs all headless tests
 blood run counter.main     # minimal counter
@@ -67,18 +72,20 @@ extra `grants` are required inside this workspace.
 
 ## 4. Use marrow from a standalone project
 
-Blood has no central registry. Publish by pushing to Git and tagging
-`v0.1.0`; because the library lives in the `marrow/` subfolder of this
-repository, depend on it with a path:
+Blood has no central registry. Depend on the Git repository; because the library
+lives in the `marrow/` subfolder, select that path:
 
 ```sh
-blood pkg add github:<you>/marrow@v0.1.0 --path marrow --caps Env --allow-ffi
+blood pkg add github:weaion-labs/marrow --path marrow --branch main --caps Env --allow-ffi
 blood pkg lock
 ```
 
-or declare the `.Git` source manually (see the README). A standalone app's
-`package.blood` may also need the transitive grant printed by
-`blood pkg add marrow --dry-run` for the `terminal` FFI leaf.
+Once `v0.1.0` is tagged, pin it with
+`blood pkg add github:weaion-labs/marrow@v0.1.0 --path marrow ...` (or use
+`tag: "v0.1.0"` in the `.Git` source). A standalone app's `package.blood` may
+also need the transitive grant printed by the `blood pkg add ... --dry-run`
+output for the `terminal` FFI leaf. If the repository is private, configure git
+credentials with access to the org.
 
 ## 5. The development loop
 

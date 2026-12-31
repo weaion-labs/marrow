@@ -114,8 +114,11 @@ This repository is a Blood **workspace** pinning Blood `0.0.25`.
 # 1. Install Blood 0.0.25 if needed: https://github.com/anomalyco/blood/releases
 blood --version
 
-# 2. Try the examples (no install step; deps are fetched + locked)
+# 2. Clone the workspace and enter its root (the folder containing workspace.blood)
+git clone https://github.com/weaion-labs/marrow.git
 cd marrow
+
+# 3. Try the examples (deps are fetched and locked on first build)
 blood test
 blood run counter.main
 blood run showcase.main
@@ -127,7 +130,7 @@ Inside this workspace, add a member under `examples/` (or any folder matched by
 `members`). For a standalone project, depend on the git repository:
 
 ```sh
-blood pkg add github:<you>/marrow@v0.1.0 --path marrow --caps Env --allow-ffi
+blood pkg add github:weaion-labs/marrow --path marrow --branch main --caps Env --allow-ffi
 blood pkg lock
 ```
 
@@ -136,11 +139,19 @@ or write the manifest entry:
 ```blood
 Dep {
     name: "marrow",
-    source: .Git { url: "https://github.com/<you>/marrow.git", tag: "v0.1.0", path: "marrow" },
+    source: .Git { url: "https://github.com/weaion-labs/marrow.git", branch: "main", path: "marrow" },
     caps: [.Env],
     allow_ffi: true,
 }
 ```
+
+For a pinned release, once `v0.1.0` is tagged replace `--branch main` with
+`@v0.1.0` (or `branch: "main"` with `tag: "v0.1.0"`). A standalone app also
+needs the transitive `Grant` for the `terminal` FFI leaf printed by
+`blood pkg add ... --dry-run`; see
+[Getting started](docs/getting-started.md#4-use-marrow-from-a-standalone-project).
+If the repository is private, the git fetch needs credentials with access to
+`weaion-labs/marrow`.
 
 The app's `main` grants the host services (only a program root may):
 

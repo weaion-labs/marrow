@@ -11,9 +11,23 @@ Blood and marrow stabilize.
 
 - GitHub Actions CI running `blood test`, `blood check`, `blood lint`, and
   example builds on Blood 0.0.25 / Linux.
-- Warm-frame allocation budget test to catch unbounded per-frame allocation
-  growth.
+- Two warm-frame allocation guards in `marrow/perf_tests.blood`: zero
+  allocations for a static tree and a fixed per-frame budget for a rich view.
 - `CONTRIBUTING.md` and this changelog.
+
+### Changed
+
+- Documented the measured allocation model (zero for static warm frames,
+  bounded for dynamic views) across the README, testing guide and agent skill.
+- Corrected clone and standalone-install steps to use the published
+  `weaion-labs/marrow` repository and a ref that exists (`main` until `v0.1.0`
+  is tagged), and clarified the workspace root versus the nested library folder.
+- README uses the live CI status badge.
+
+### Fixed
+
+- CI now runs `blood pkg fetch` before `blood test` so fresh package caches have
+  provenance receipts.
 
 ## [0.1.0] - 2026-12-31
 

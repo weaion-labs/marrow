@@ -24,6 +24,7 @@ a terminal app in Blood.
 
 ```
 workspace.blood            # members: marrow + examples/*, toolchain pin
+package.lock               # locked Blood packages + provenance
 marrow/                    # the library (namespace `marrow`, many files)
   core.blood               # Config + run() shell
   theme.blood tone.blood   # semantic theme + tones
@@ -37,16 +38,20 @@ marrow/                    # the library (namespace `marrow`, many files)
   feedback.blood           # toasts, modal, confirm
   palette.blood            # fuzzy command palette + reducer
   inspect.blood            # JSON/tree/snapshot inspector for agents
-  *_tests.blood            # headless tests (run with the suite)
+  *_tests.blood            # headless component/unit tests
+  perf_tests.blood         # warm-frame allocation guards
   benchmarks.blood         # blood bench scenarios
 examples/
   counter/                 # minimal app (Copy state)
   showcase/                # every widget, forms, palette, overlays, table
+bench/ratatui-compare/     # Rust ratatui frame-time comparison harness
+.github/workflows/ci.yml   # Blood 0.0.25 test/check/lint/build CI
 .opencode/skills/
   blood/                   # vendored exact Blood skill + signatures
   marrow/                  # how to build marrow apps
   marrow-testing/          # headless testing + agent inspection
-docs/                      # guides (getting started, components, perf, migration)
+docs/                      # getting started, components, testing, perf, migration
+CONTRIBUTING.md CHANGELOG.md README.md LICENSE
 ```
 
 ## Commands (run from the repo root)
@@ -119,11 +124,14 @@ For agent-verifiable structure use `marrow.inspect_json(app)`,
 
 ## Performance contract
 
-- Warm frames should not allocate: reuse state structs, `Vec` capacities and
-  `TextInputState`; never build strings/vectors per cell when a borrowed span
-  works.
-- Measure with `blood bench` and `std.perf.heap_allocs()` in tests; do not
-  claim speedups without a reproducible benchmark.
+- The retained renderer and static views allocate zero times on warm frames;
+  dynamic views have a small constant construction cost. Reuse state structs,
+  `Vec` capacities and `TextInputState`, and never build strings/vectors per
+  cell when a borrowed span works. `marrow/perf_tests.blood` enforces a zero
+  budget for static views and a ceiling for rich views.
+- Measure throughput with `blood bench` and allocations with
+  `std.perf.heap_allocs()`; do not claim speedups without a reproducible
+  benchmark.
 - The renderer is the first-party retained/damage-tracked `tui` engine. marrow
   adds the component/framework layer; credit upstream and do not claim to have
   written the terminal renderer.
