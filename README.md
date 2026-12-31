@@ -158,13 +158,20 @@ The app's `main` grants the host services (only a program root may):
 ```blood
 provide { std.sys.Host, std.os.Libc, std.os.ExitCleanup,
           terminal.HostSys, terminal.TermWakeCtlSys } {
-    marrow.run(mut state, config, view, update, on_key)
+    let state = State { n: 0 }
+    marrow.run(
+        mut state,
+        marrow.Config { title: "my app" },
+        { mut s, mut v => view(s, mut v) },
+        { mut s, move m => update(mut s, m) },
+        { mut s, ev, b => on_key(mut s, ev, b) },
+    )
 }
 ```
 
 ---
 
-## 15-line counter
+## Minimal counter shape
 
 ```blood
 namespace counter
@@ -184,7 +191,10 @@ fn update(mut s: State, m: Msg) -> tui.Action {
 fn key(_s: State, ev: terminal.Event, _b: [u8]) -> tui.Action {
     if marrow.is_quit_key(ev) { .Quit } else { .None }
 }
-pub fn main() -> u8 { /* provide { ... } { marrow.run(...) } */ 0 }
+pub fn main() -> u8 {
+    // Wrap marrow.run in the provide { ... } block shown above.
+    0
+}
 ```
 
 The complete runnable version with keys, layout and hints is

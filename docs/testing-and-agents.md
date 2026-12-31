@@ -82,7 +82,7 @@ Reducers and state objects are plain Blood and need no `TestApp`:
 - `marrow.feed_input` / `tui.TextInputState`
 - `marrow.snapshot_diff`
 
-See `marrow/*_tests.blood` for 22 working examples.
+See `marrow/*_tests.blood` for 24 working tests.
 
 ## Golden snapshots and audits
 
