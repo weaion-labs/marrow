@@ -1,0 +1,54 @@
+/// Semantic theme presets and small theme modifiers.
+///
+/// marrow does not invent a parallel color system: it reuses the first-party
+/// `tui.Theme` semantic tokens (`text`, `title`, `quiet`, `faint`, `accent`,
+/// `ok`, `warn`, `danger`, `border`, surfaces). Components read those tokens,
+/// so swapping a theme restyles the whole application.
+namespace marrow
+
+/// Resolves the default dark theme at truecolor depth.
+pub fn theme_dark() -> tui.Theme {
+    tui.Theme.dark(terminal.ColorDepth.Truecolor)
+}
+
+/// Resolves the default light theme at truecolor depth.
+pub fn theme_light() -> tui.Theme {
+    tui.Theme.light(terminal.ColorDepth.Truecolor)
+}
+
+/// Resolves the dark theme for an explicit terminal color depth.
+pub fn theme_dark_for(depth: terminal.ColorDepth) -> tui.Theme {
+    tui.Theme.dark(depth)
+}
+
+/// Resolves the light theme for an explicit terminal color depth.
+pub fn theme_light_for(depth: terminal.ColorDepth) -> tui.Theme {
+    tui.Theme.light(depth)
+}
+
+/// Returns a copy of `theme` whose accent pen uses `accent`, preserving its
+/// attributes. The theme is passed by value because `tui.Theme` is larger than
+/// 64 bytes but every field is `Copy`; the clone/spread performs no heap work.
+pub fn with_accent(move theme: tui.Theme, accent: tui.Color) -> tui.Theme {
+    let attrs = theme.accent.attributes
+    tui.Theme {
+        accent: tui.InkPen { foreground: accent, attributes: attrs },
+        ..theme
+    }
+}
+
+/// Chooses a readable foreground color (near-black or near-white) for a given
+/// background color. Falls back to the theme text color for non-RGB colors.
+pub fn contrast_on(bg: tui.Color, fallback: tui.Color) -> tui.Color {
+    match bg.to_term() {
+        .Rgb { r, g, b } => {
+            let lum = (r.to_u64() * 299 + g.to_u64() * 587 + b.to_u64() * 114) / 1000
+            if lum > 150 {
+                tui.Color.rgb(24, 24, 28)
+            } else {
+                tui.Color.rgb(238, 238, 242)
+            }
+        }
+        _ => fallback,
+    }
+}

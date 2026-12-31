@@ -1,0 +1,18 @@
+/// marrow: the ergonomic, batteries-included terminal UI toolkit for Blood.
+///
+/// marrow is a focused application framework and component library built on the
+/// first-party `tui` retained-frame renderer and `terminal` driver. It keeps the
+/// zero-allocation integer layout and damage-tracked renderer, then adds a
+/// one-call app runner, semantic theming, a large coherent widget set, an
+/// agent-friendly headless inspector, and copy-paste examples.
+Package {
+    name: "marrow"
+    version: "0.1.0"
+    caps: [.Env]
+    test_caps: [.Clock, .Scheduler]
+    ffi: Ffi {}
+    deps: [
+        Dep { name: "tui", source: .Blood, caps: [.Env], allow_ffi: true }
+        Dep { name: "terminal", source: .Blood, caps: [.Env], allow_ffi: true }
+    ]
+}

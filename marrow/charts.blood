@@ -1,0 +1,77 @@
+/// Text-glyph charts: sparklines, multi-row area/column charts and labeled
+/// bars. They need no canvas and no graphics protocol, so they work over any
+/// terminal and are fully visible to the headless inspector and snapshots.
+namespace marrow
+
+priv const SPARK_GLYPHS: [str; 8] = ["▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"]
+priv const BAR_FULL: str = "█"
+priv const BAR_EMPTY: str = "░"
+
+fn range_max(values: [u64]) -> u64 {
+    let mx = 0u64
+    for i in 0..values.len() {
+        if values[i] > mx {
+            mx = values[i]
+        }
+    }
+    mx
+}
+
+/// A one-line sparkline using eight vertical levels. The caller is expected
+/// to downsample long series to the available width.
+pub fn sparkline<Msg>(mut v: tui.View<Msg>, values: [u64]) {
+    let n = values.len()
+    if n == 0 {
+        v.text("")
+        return
+    }
+    let mn = values[0]
+    let mx = range_max(values)
+    let span = if mx > mn { mx - mn } else { 0u64 }
+    let out = ""
+    for i in 0..n {
+        let level = if span == 0 {
+            3u64
+        } else {
+            ((values[i] - mn) * 7u64) / span
+        }
+        let idx = if level > 7u64 { 7u64 } else { level }
+        out.push(SPARK_GLYPHS[idx])
+    }
+    v.text(out)
+}
+
+/// A multi-row column/area chart. Each value becomes a column filled from the
+/// bottom over `height` rows.
+pub fn area_chart<Msg>(mut v: tui.View<Msg>, key: str, values: [u64], height: u64) {
+    let n = values.len()
+    let h = if height == 0 { 1u64 } else { height }
+    let mx = range_max(values)
+    v.col_keyed(key, width: .Fill) { v =>
+        for r in 0..h {
+            let line = ""
+            for c in 0..n {
+                let level = if mx == 0 { 0u64 } else { (values[c] * h) / mx }
+                let filled = (h - r) <= level
+                line.push(if filled { BAR_FULL } else { " " })
+            }
+            v.text(line)
+        }
+    }
+}
+
+/// A labeled horizontal bar with a percentage readout.
+pub fn bar_row<Msg>(mut v: tui.View<Msg>, label: str, value: u64, max_value: u64, width: u64) {
+    let w = if width == 0 { 12u64 } else { width }
+    let ratio = if max_value == 0 { 0u64 } else { (value * w) / max_value }
+    let bar = ""
+    for i in 0..w {
+        bar.push(if i < ratio { BAR_FULL } else { BAR_EMPTY })
+    }
+    let pct = if max_value == 0 { 0u64 } else { (value * 100u64) / max_value }
+    v.row(tui.Box { width: .Fill, gap: 1 }) { v =>
+        v.text(label, width: .fixed(14))
+        v.text(bar)
+        v.text("${pct}%", width: .fixed(5), align: .End)
+    }
+}

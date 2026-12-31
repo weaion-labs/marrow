@@ -1,0 +1,127 @@
+namespace marrow
+
+@derive(std.Eq, Copy)
+enum ExtraMsg {
+    Pick { index: u64 },
+    Cancel,
+}
+
+fn table_view(mut v: tui.View<ExtraMsg>) {
+    let headers = Vec.with_capacity<str>(2u64)
+    headers.push("Name")
+    headers.push("Age")
+    let rows = Vec.with_capacity<Vec<str>>(2u64)
+    let r1 = Vec.with_capacity<str>(2u64)
+    r1.push("Ada")
+    r1.push("36")
+    let r2 = Vec.with_capacity<str>(2u64)
+    r2.push("Lin")
+    r2.push("28")
+    rows.push(r1)
+    rows.push(r2)
+    let st = table_state()
+    data_table(mut v, "people", headers, rows, st, 5u64)
+}
+
+test "data table renders headers and rows" {
+    let app = tui.TestApp.new<ExtraMsg>(40u16, 10u16)
+    app.draw { mut v => table_view(mut v) }
+    assert app.contains("Name")
+    assert app.contains("Age")
+    assert app.contains("Ada")
+    assert app.contains("36")
+    assert app.contains("Lin")
+    assert app.contains("28")
+}
+
+test "table key moves selection" {
+    let st = table_state()
+    let down = terminal.Event.Key { code: terminal.KEY_DOWN, mods: 0u8, kind: 0u8 }
+    assert table_key(mut st, down, 10u64, 5u64)
+    assert st.selected == 1u64
+}
+
+fn charts_view(mut v: tui.View<ExtraMsg>) {
+    let vals = Vec.with_capacity<u64>(5u64)
+    vals.push(1u64)
+    vals.push(3u64)
+    vals.push(2u64)
+    vals.push(5u64)
+    vals.push(4u64)
+    sparkline(mut v, vals)
+    area_chart(mut v, "area", vals, 3u64)
+    bar_row(mut v, "CPU", 42u64, 100u64, 10u64)
+}
+
+test "charts render glyphs and labels" {
+    let app = tui.TestApp.new<ExtraMsg>(40u16, 12u16)
+    app.draw { mut v => charts_view(mut v) }
+    assert app.contains("CPU")
+    assert app.contains("42%")
+    assert app.contains("█")
+}
+
+fn toast_view(mut v: tui.View<ExtraMsg>) {
+    let toasts = Vec.with_capacity<Toast>(1u64)
+    toasts.push(Toast { kind: Tone.Ok, message: "Saved" })
+    toast_stack(mut v, "toasts", toasts)
+}
+
+test "toast stack renders message" {
+    let app = tui.TestApp.new<ExtraMsg>(40u16, 6u16)
+    app.draw { mut v => toast_view(mut v) }
+    assert app.contains("Saved")
+}
+
+fn palette_items() -> Vec<PaletteItem> {
+    let items = Vec.with_capacity<PaletteItem>(3u64)
+    items.push(PaletteItem { id: "new", title: "New File", hint: "n" })
+    items.push(PaletteItem { id: "open", title: "Open File", hint: "o" })
+    items.push(PaletteItem { id: "save", title: "Save", hint: "s" })
+    items
+}
+
+fn palette_view(mut v: tui.View<ExtraMsg>) {
+    let items = palette_items()
+    let st = PaletteState.new()
+    PaletteState.open_palette(mut st)
+    command_palette(mut v, "palette", items, mut st,
+        { i => ExtraMsg.Pick { index: i } },
+        ExtraMsg.Cancel,
+    )
+}
+
+test "palette renders open state" {
+    let app = tui.TestApp.new<ExtraMsg>(70u16, 16u16)
+    app.draw { mut v => palette_view(mut v) }
+    assert app.contains("Search commands")
+    assert app.contains("New File")
+    assert app.contains("Open File")
+    assert app.contains("Save")
+    // Three row submit messages plus one backdrop cancel message.
+    assert app.rt.view.msgs.len() >= 4u64
+}
+
+test "palette filter and keyboard reducer" {
+    let items = palette_items()
+    let st = PaletteState.new()
+    PaletteState.open_palette(mut st)
+    assert PaletteState.filtered(st, items).len() == 3u64
+
+    assert st.query.insert("save")
+    assert PaletteState.filtered(st, items).len() == 1u64
+
+    st.query.clear()
+    let down = terminal.Event.Key { code: terminal.KEY_DOWN, mods: 0u8, kind: 0u8 }
+    assert PaletteState.handle_key(mut st, down, items) == PaletteOutcome.Changed
+    assert st.selected == 1u64
+    let enter = terminal.Event.Key { code: terminal.KEY_ENTER, mods: 0u8, kind: 0u8 }
+    let outcome = PaletteState.handle_key(mut st, enter, items)
+    match outcome {
+        .Submit { index } => assert index == 1u64,
+        _ => assert false,
+    }
+    let esc = terminal.Event.Key { code: terminal.KEY_ESCAPE, mods: 0u8, kind: 0u8 }
+    assert PaletteState.handle_key(mut st, esc, items) == PaletteOutcome.Cancel
+    assert !st.open
+}

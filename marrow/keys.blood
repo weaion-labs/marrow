@@ -1,0 +1,128 @@
+/// Keyboard and pointer helpers that turn raw `terminal.Event`s into the small
+/// set of intents most applications care about.
+///
+/// The retained `tui` runtime already handles Tab focus traversal, Enter/Space
+/// activation, mouse clicks and overlay focus traps before an event reaches
+/// the application key handler. These helpers are for the remaining global
+/// shortcuts and list/navigation keys.
+namespace marrow
+
+/// High-level navigation intent decoded from a key event.
+@derive(std.Eq, std.Show, Copy)
+pub enum Nav {
+    None,
+    Up,
+    Down,
+    Left,
+    Right,
+    Home,
+    End,
+    PageUp,
+    PageDown,
+    Confirm,
+    Cancel,
+    Tab,
+    BackTab,
+    Delete,
+    Backspace,
+}
+
+/// Returns the key code for a `Key` event, or `None` for non-key events.
+pub fn key_code(ev: terminal.Event) -> Option<u32> {
+    match ev {
+        .Key { code, .. } => .Some(code),
+        _ => .None,
+    }
+}
+
+/// Returns the modifier bits for a `Key` event, or `0` for other events.
+pub fn key_mods(ev: terminal.Event) -> u8 {
+    match ev {
+        .Key { mods, .. } => mods,
+        _ => 0u8,
+    }
+}
+
+/// True when `ev` is a key with exactly `code` and `mods`.
+pub fn is_key(ev: terminal.Event, code: u32, mods: u8) -> bool {
+    tui.matches_chord(tui.chord(code, mods), ev)
+}
+
+/// True for a plain (unmodified) printable character key.
+pub fn is_char(ev: terminal.Event, ch: u32) -> bool {
+    match ev {
+        .Key { code, mods, .. } => mods == 0 && code == ch,
+        _ => false,
+    }
+}
+
+/// True for `q` with no modifiers (the conventional quit shortcut).
+pub fn is_quit_key(ev: terminal.Event) -> bool {
+    tui.matches_chord(tui.chord('q', 0), ev)
+}
+
+/// True for Ctrl-C. The runtime also performs its own clean Ctrl-C handling
+/// when the application returns `.None` for the event.
+pub fn is_interrupt(ev: terminal.Event) -> bool {
+    tui.matches_chord(tui.chord('c', terminal.MOD_CTRL), ev)
+}
+
+/// Decodes arrows, editing and activation keys into a `Nav` intent.
+pub fn nav(ev: terminal.Event) -> Nav {
+    match ev {
+        .Key { code, mods, .. } => {
+            if code == terminal.KEY_TAB && (mods & terminal.MOD_SHIFT) != 0 {
+                return .BackTab
+            }
+            if code == terminal.KEY_TAB {
+                return .Tab
+            }
+            if code == terminal.KEY_UP {
+                return .Up
+            }
+            if code == terminal.KEY_DOWN {
+                return .Down
+            }
+            if code == terminal.KEY_LEFT {
+                return .Left
+            }
+            if code == terminal.KEY_RIGHT {
+                return .Right
+            }
+            if code == terminal.KEY_HOME {
+                return .Home
+            }
+            if code == terminal.KEY_END {
+                return .End
+            }
+            if code == terminal.KEY_PAGE_UP {
+                return .PageUp
+            }
+            if code == terminal.KEY_PAGE_DOWN {
+                return .PageDown
+            }
+            if code == terminal.KEY_ENTER {
+                return .Confirm
+            }
+            if code == terminal.KEY_ESCAPE {
+                return .Cancel
+            }
+            if code == terminal.KEY_DELETE {
+                return .Delete
+            }
+            if code == terminal.KEY_BACKSPACE {
+                return .Backspace
+            }
+            .None
+        }
+        _ => .None,
+    }
+}
+
+/// True when the event is a mouse press of the primary button at any position.
+pub fn is_left_click(ev: terminal.Event) -> bool {
+    match ev {
+        .Mouse { kind, button, .. } => kind == terminal.MOUSE_PRESS && button == 0,
+        _ => false,
+    }
+}

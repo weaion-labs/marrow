@@ -1,0 +1,118 @@
+/// Interactive controls: semantic buttons, checkboxes, switches, radios and
+/// segmented/tab bars. Every control is built from the retained `tui` button
+/// and focus system, so mouse, Tab focus, Space/Enter and accessibility all
+/// work without extra glue.
+namespace marrow
+
+/// Primary call-to-action button (themed accent).
+pub fn button_primary<Msg>(mut v: tui.View<Msg>, key: str, label: str, move on_press: Msg) {
+    v.button(key, label, move on_press, emphasis: .Primary)
+}
+
+/// Danger/destructive action button with a solid danger fill.
+pub fn button_danger<Msg>(mut v: tui.View<Msg>, key: str, label: str, move on_press: Msg) {
+    let th = v.theme()
+    let bg = th.danger.foreground
+    let fg = contrast_on(bg, th.text.foreground)
+    v.button(key, label, move on_press,
+        emphasis: .Primary,
+        foreground: fg,
+        background: bg,
+        border_color: bg,
+    )
+}
+
+/// Quiet ghost button for secondary actions.
+pub fn button_ghost<Msg>(mut v: tui.View<Msg>, key: str, label: str, move on_press: Msg) {
+    let th = v.theme()
+    v.button(key, label, move on_press,
+        foreground: th.quiet.foreground,
+        border_color: th.border,
+    )
+}
+
+/// A checkbox control rendered as a focusable button: `[x] Label`.
+pub fn checkbox<Msg>(mut v: tui.View<Msg>, key: str, label: str, checked: bool, move on_toggle: Msg) {
+    let mark = if checked { "[x]" } else { "[ ]" }
+    let text = "${mark} ${label}"
+    let th = v.theme()
+    let fg = if checked { th.accent.foreground } else { th.text.foreground }
+    v.button(key, text, move on_toggle, foreground: fg)
+}
+
+/// A switch control rendered as a focusable button: `(●) Label` when on.
+pub fn toggle<Msg>(mut v: tui.View<Msg>, key: str, label: str, on: bool, move on_toggle: Msg) {
+    let knob = if on { "(●)" } else { "(○)" }
+    let text = "${knob} ${label}"
+    let th = v.theme()
+    let fg = if on { th.ok.foreground } else { th.quiet.foreground }
+    v.button(key, text, move on_toggle, foreground: fg)
+}
+
+/// A radio option rendered as a focusable button: `(•) Label` when selected.
+pub fn radio<Msg>(mut v: tui.View<Msg>, key: str, label: str, selected: bool, move on_select: Msg) {
+    let mark = if selected { "(•)" } else { "( )" }
+    let text = "${mark} ${label}"
+    let th = v.theme()
+    let fg = if selected { th.accent.foreground } else { th.text.foreground }
+    v.button(key, text, move on_select, foreground: fg)
+}
+
+/// A segmented control: a row of mutually exclusive options. `active` is the
+/// selected index; activating an option calls `on_select(index)`.
+pub fn segmented<Msg>(
+    mut v: tui.View<Msg>,
+    key: str,
+    options: [str],
+    active: u64,
+    on_select: (u64) -> Msg,
+) {
+    let th = v.theme()
+    v.row_keyed(key, gap: 1, height: .fixed(1)) { v =>
+        for i in 0..options.len() {
+            let label = options[i]
+            v.indexed(i) { v =>
+                if i == active {
+                    v.button("seg", label, on_select(i),
+                        emphasis: .Primary,
+                        background: th.selected,
+                    )
+                } else {
+                    v.button("seg", label, on_select(i),
+                        foreground: th.quiet.foreground,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/// A tab bar. The active tab is emphasized; selecting a tab calls
+/// `on_select(index)`. Pair with `marrow.tab_panels` or a matched content area.
+pub fn tabs_bar<Msg>(
+    mut v: tui.View<Msg>,
+    key: str,
+    labels: [str],
+    active: u64,
+    on_select: (u64) -> Msg,
+) {
+    let th = v.theme()
+    v.row_keyed(key, width: .Fill, height: .fixed(1), gap: 1,
+        background: th.sunken, padding: tui.Insets.x(1)) { v =>
+        for i in 0..labels.len() {
+            let label = labels[i]
+            v.indexed(i) { v =>
+                if i == active {
+                    v.button("tab", label, on_select(i),
+                        emphasis: .Primary,
+                        background: th.selected,
+                    )
+                } else {
+                    v.button("tab", label, on_select(i),
+                        foreground: th.quiet.foreground,
+                    )
+                }
+            }
+        }
+    }
+}

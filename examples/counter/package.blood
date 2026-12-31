@@ -1,0 +1,9 @@
+Package {
+    name: "counter"
+    version: "0.1.0"
+    entry: "counter.main"
+    ffi: Ffi {}
+    deps: [
+        Dep { name: "marrow", caps: [.Env], allow_ffi: true }
+    ]
+}

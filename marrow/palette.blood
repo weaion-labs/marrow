@@ -1,0 +1,192 @@
+/// Fuzzy command palette.
+///
+/// Owns an open flag, a highlighted row and a `TextInputState`. Filtering uses
+/// the first-party `tui.fuzzy_score` matcher. Keyboard handling is a pure
+/// reducer (`PaletteState.handle_key`) so it can be tested without a terminal;
+/// the view is an overlay with a search field and a clickable result list.
+namespace marrow
+
+/// One command shown in a `command_palette`.
+pub struct PaletteItem {
+    pub id: str,
+    pub title: str,
+    pub hint: str,
+}
+
+/// Palette open state, cursor and search input.
+pub struct PaletteState {
+    pub open: bool,
+    pub selected: u64,
+    pub query: tui.TextInputState,
+}
+
+/// Result of feeding one key to the palette.
+@derive(std.Eq, std.Show, Copy)
+pub enum PaletteOutcome {
+    None,
+    Changed,
+    Submit { index: u64 },
+    Cancel,
+}
+
+/// Creates a closed palette with an empty query.
+pub fn PaletteState.new() -> PaletteState {
+    PaletteState {
+        open: false,
+        selected: 0,
+        query: tui.TextInputState.single_line(),
+    }
+}
+
+/// Opens the palette and resets query and cursor.
+pub fn PaletteState.open_palette(mut st: PaletteState) {
+    st.open = true
+    st.selected = 0
+    st.query.clear()
+}
+
+/// Closes the palette.
+pub fn PaletteState.close_palette(mut st: PaletteState) {
+    st.open = false
+}
+
+/// Returns the original item indices that match the current query, in order.
+pub fn PaletteState.filtered(st: PaletteState, items: [PaletteItem]) -> Vec<u64> {
+    let q = st.query.text()
+    let out = Vec.with_capacity<u64>(items.len())
+    for i in 0..items.len() {
+        if q.len() == 0 {
+            out.push(i)
+        } else if tui.fuzzy_score(q, items[i].title) is .Some(_) {
+            out.push(i)
+        }
+    }
+    out
+}
+
+/// Feeds a key event to the palette. Up/Down move the cursor, Enter submits
+/// the highlighted match, Escape closes, and everything else edits the query.
+pub fn PaletteState.handle_key(
+    mut st: PaletteState,
+    ev: terminal.Event,
+    items: [PaletteItem],
+) -> PaletteOutcome {
+    match nav(ev) {
+        .Up => {
+            let f = PaletteState.filtered(st, items)
+            if st.selected > 0 {
+                st.selected -= 1
+            } else if f.len() > 0 {
+                st.selected = f.len() - 1
+            }
+            .Changed
+        }
+        .Down => {
+            let f = PaletteState.filtered(st, items)
+            if st.selected + 1 < f.len() {
+                st.selected += 1
+            } else {
+                st.selected = 0
+            }
+            .Changed
+        }
+        .Confirm => {
+            let f = PaletteState.filtered(st, items)
+            if f.len() == 0 {
+                .None
+            } else {
+                let sel = if st.selected < f.len() { st.selected } else { 0u64 }
+                .Submit { index: f[sel] }
+            }
+        }
+        .Cancel => {
+            st.open = false
+            .Cancel
+        }
+        _ => {
+            let action = feed_input(mut st.query, ev)
+            if action == tui.InputAction.Changed {
+                st.selected = 0
+                .Changed
+            } else {
+                .None
+            }
+        }
+    }
+}
+
+/// Renders the palette overlay when open. Clicking a result calls
+/// `on_submit(original_item_index)`; clicking the backdrop sends `on_cancel`.
+pub fn command_palette<Msg>(
+    mut v: tui.View<Msg>,
+    key: str,
+    items: [PaletteItem],
+    mut st: PaletteState,
+    on_submit: (u64) -> Msg,
+    move on_cancel: Msg,
+) {
+    if !st.open {
+        return
+    }
+    let th = v.theme()
+    let matches = PaletteState.filtered(st, items)
+    let total = matches.len()
+    if st.selected >= total && total > 0 {
+        st.selected = total - 1
+    }
+    if total == 0 {
+        st.selected = 0
+    }
+    let shown = if total > 8 { 8u64 } else { total }
+
+    let overlay = tui.Overlay {
+        width: .fixed(66),
+        height: .Hug,
+        anchor: .TopCenter,
+        offset_y: 2,
+        border: .Rounded,
+        border_color: th.border_focus,
+        background: th.overlay,
+        padding: tui.Insets.x(1),
+        gap: 0,
+    }
+    let g = v.open_overlay(key, overlay)
+    defer v.end(move g)
+    v.on_backdrop_click(on_cancel)
+
+    tui.text_input_themed(mut v, "query", mut st.query, "Search commands...")
+    v.divider(foreground: th.border, border: .Single)
+
+    if total == 0 {
+        v.text("No matching commands", foreground: th.faint.foreground)
+    }
+
+    for row in 0..shown {
+        let original = matches[row]
+        let item = items[original]
+        let selected = row == st.selected
+        let bg = if selected { th.selected } else { tui.Color.default() }
+        let fg = if selected {
+            contrast_on(th.selected, th.text.foreground)
+        } else {
+            th.text.foreground
+        }
+        v.indexed(row) { v =>
+            let b = tui.Box {
+                width: .Fill,
+                height: .fixed(1),
+                gap: 1,
+                padding: tui.Insets.x(1),
+                background: bg,
+                hover_background: th.raised,
+            }
+            let rg = v.open_row_keyed("item", b)
+            v.on_click(on_submit(original))
+            v.text(item.title, width: .Fill, foreground: fg, bold: selected)
+            if item.hint.len() > 0 {
+                v.text(item.hint, foreground: th.faint.foreground)
+            }
+            v.end(move rg)
+        }
+    }
+}

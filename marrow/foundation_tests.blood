@@ -1,0 +1,58 @@
+namespace marrow
+
+fn test_key(code: u32, mods: u8) -> terminal.Event {
+    terminal.Event.Key { code, mods, kind: 0 }
+}
+
+test "nav decodes navigation and activation keys" {
+    assert nav(test_key(terminal.KEY_UP, 0)) == Nav.Up
+    assert nav(test_key(terminal.KEY_DOWN, 0)) == Nav.Down
+    assert nav(test_key(terminal.KEY_LEFT, 0)) == Nav.Left
+    assert nav(test_key(terminal.KEY_RIGHT, 0)) == Nav.Right
+    assert nav(test_key(terminal.KEY_HOME, 0)) == Nav.Home
+    assert nav(test_key(terminal.KEY_END, 0)) == Nav.End
+    assert nav(test_key(terminal.KEY_PAGE_UP, 0)) == Nav.PageUp
+    assert nav(test_key(terminal.KEY_PAGE_DOWN, 0)) == Nav.PageDown
+    assert nav(test_key(terminal.KEY_ENTER, 0)) == Nav.Confirm
+    assert nav(test_key(terminal.KEY_ESCAPE, 0)) == Nav.Cancel
+    assert nav(test_key(terminal.KEY_TAB, 0)) == Nav.Tab
+    assert nav(test_key(terminal.KEY_TAB, terminal.MOD_SHIFT)) == Nav.BackTab
+    assert nav(test_key(terminal.KEY_DELETE, 0)) == Nav.Delete
+    assert nav(test_key(terminal.KEY_BACKSPACE, 0)) == Nav.Backspace
+    assert nav(test_key(113u32, 0)) == Nav.None
+}
+
+test "key predicates classify shortcuts" {
+    assert is_quit_key(test_key(113u32, 0))
+    assert !is_quit_key(test_key(113u32, terminal.MOD_CTRL))
+    assert is_interrupt(test_key(99u32, terminal.MOD_CTRL))
+    assert is_char(test_key(120u32, 0), 120u32)
+    assert !is_char(test_key(120u32, terminal.MOD_ALT), 120u32)
+    assert key_code(test_key(13u32, 0)) == .Some(13u32)
+    assert key_mods(test_key(13u32, terminal.MOD_CTRL)) == terminal.MOD_CTRL
+}
+
+test "theme presets resolve and accent overrides" {
+    let dark = theme_dark()
+    let dark_ok = match dark.mode {
+        .Dark => true,
+        _ => false,
+    }
+    assert dark_ok
+    let light = theme_light()
+    let light_ok = match light.mode {
+        .Light => true,
+        _ => false,
+    }
+    assert light_ok
+    let accent = tui.Color.hex(0xff5577u32)
+    let themed = with_accent(move dark, accent)
+    assert themed.accent.foreground.raw() == accent.raw()
+}
+
+test "contrast_on picks dark or light ink" {
+    let on_white = contrast_on(tui.Color.rgb(255, 255, 255), tui.Color.rgb(0, 0, 0))
+    let on_black = contrast_on(tui.Color.rgb(0, 0, 0), tui.Color.rgb(255, 255, 255))
+    // The exact packed values are terminal-depth dependent; assert they differ.
+    assert on_white.raw() != on_black.raw()
+}

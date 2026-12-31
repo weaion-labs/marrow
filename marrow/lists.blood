@@ -1,0 +1,116 @@
+/// Selection state and list/menu widgets.
+///
+/// `ListState` is a small `Copy` cursor + offset the application stores. The
+/// view renders the highlighted row and attaches a click message to each row;
+/// the key handler calls `ListState.handle_key` for arrows, paging, Home/End.
+namespace marrow
+
+/// Cursor and scroll offset for a selectable list.
+@derive(std.Eq, std.Show, Copy)
+pub struct ListState {
+    pub selected: u64 = 0,
+    pub offset: u64 = 0,
+}
+
+/// Creates a list state with the cursor on the first row.
+pub fn ListState.new() -> ListState {
+    ListState { selected: 0, offset: 0 }
+}
+
+/// Sets the selected row, clamped to `len - 1` (zero stays zero when empty).
+pub fn ListState.select(mut st: ListState, index: u64, len: u64) {
+    if len == 0 {
+        st.selected = 0
+    } else if index >= len {
+        st.selected = len - 1
+    } else {
+        st.selected = index
+    }
+}
+
+/// Moves the cursor down one row, stopping at the end.
+pub fn ListState.next(mut st: ListState, len: u64) {
+    if len > 0 && st.selected + 1 < len {
+        st.selected += 1
+    }
+}
+
+/// Moves the cursor up one row, stopping at zero.
+pub fn ListState.prev(mut st: ListState) {
+    if st.selected > 0 {
+        st.selected -= 1
+    }
+}
+
+/// Moves the cursor to the first row.
+pub fn ListState.first(mut st: ListState) {
+    st.selected = 0
+}
+
+/// Moves the cursor to the last row.
+pub fn ListState.last(mut st: ListState, len: u64) {
+    if len > 0 {
+        st.selected = len - 1
+    }
+}
+
+/// Applies arrow/page/Home/End keys. Returns true when the cursor moved.
+pub fn ListState.handle_key(mut st: ListState, ev: terminal.Event, len: u64, page: u64) -> bool {
+    let before = st.selected
+    let step = if page == 0 { 1 } else { page }
+    match nav(ev) {
+        .Up => st.prev(),
+        .Down => st.next(len),
+        .Home => st.first(),
+        .End => st.last(len),
+        .PageUp => {
+            if st.selected >= step {
+                st.selected -= step
+            } else {
+                st.selected = 0
+            }
+        }
+        .PageDown => {
+            let target = st.selected + step
+            st.select(target, len)
+        }
+        _ => {}
+    }
+    st.selected != before
+}
+
+/// A single-line selectable list. The highlighted row uses the selected
+/// surface; clicking a row calls `on_pick(index)`. Pair with `ListState` and
+/// `ListState.handle_key` for keyboard navigation.
+pub fn select_list<Msg>(
+    mut v: tui.View<Msg>,
+    key: str,
+    items: [str],
+    st: ListState,
+    on_pick: (u64) -> Msg,
+) {
+    let th = v.theme()
+    v.col_keyed(key, width: .Fill) { v =>
+        for i in 0..items.len() {
+            let is_sel = i == st.selected
+            let row_bg = if is_sel { th.selected } else { tui.Color.default() }
+            let row_fg = if is_sel { contrast_on(th.selected, th.text.foreground) } else { th.text.foreground }
+            let cursor = if is_sel { "❯" } else { " " }
+            v.indexed(i) { v =>
+                let b = tui.Box {
+                    width: .Fill,
+                    height: .fixed(1),
+                    gap: 1,
+                    padding: tui.Insets.x(1),
+                    background: row_bg,
+                    hover_background: th.raised,
+                }
+                let g = v.open_row_keyed("row", b)
+                v.on_click(on_pick(i))
+                v.text(cursor, foreground: th.accent.foreground, bold: true)
+                v.text(items[i], foreground: row_fg)
+                v.end(move g)
+            }
+        }
+    }
+}

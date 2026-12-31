@@ -1,0 +1,14 @@
+/// marrow is an ergonomic, batteries-included terminal UI toolkit for Blood.
+///
+/// It sits on top of the first-party `tui` retained-frame renderer and the
+/// `terminal` driver. The renderer already does whole-cell integer layout,
+/// damage-tracked diffing, focus/hover settlement, kitty keyboard/mouse and
+/// synchronized output. marrow adds the application shell, semantic themes,
+/// a coherent widget set, an agent-friendly headless inspector and docs.
+///
+/// Start with `marrow.run` and a `marrow.Config`. Widgets live in the same
+/// `marrow` namespace (split across files for readability).
+namespace marrow
+
+/// Library version (semver). Keep in sync with `package.blood`.
+pub const VERSION: str = "0.1.0"

@@ -1,0 +1,81 @@
+/// Text input helpers.
+///
+/// The retained `tui` renderer draws a `TextInputState`, but the application
+/// owns that state and forwards keys to it (this is what makes undo,
+/// grapheme editing and paste testable without a terminal). These helpers
+/// provide the missing event bridge and ready-made field layouts.
+namespace marrow
+
+/// Converts a decoded `terminal.Event.Key` into the `tui.KeyEvent` consumed by
+/// `TextInputState.handle_key`. Returns `None` for mouse, resize and other
+/// non-key events.
+pub fn event_key(ev: terminal.Event) -> Option<tui.KeyEvent> {
+    match ev {
+        .Key { code, mods, kind, .. } => .Some(tui.KeyEvent { code, mods, kind }),
+        _ => .None,
+    }
+}
+
+/// Forwards one terminal event to an input state, returning what changed.
+/// Non-key events return `InputAction.None`.
+pub fn feed_input(mut input: tui.TextInputState, ev: terminal.Event) -> tui.InputAction {
+    match event_key(ev) {
+        .Some(key) => input.handle_key(key),
+        .None => .None,
+    }
+}
+
+/// A themed single-line text field that fills its parent width.
+pub fn text_field<Msg>(
+    mut v: tui.View<Msg>,
+    key: str,
+    mut input: tui.TextInputState,
+    placeholder: str,
+) {
+    tui.text_input_themed(mut v, key, mut input, placeholder)
+}
+
+/// A field with a small bold label above the input.
+pub fn labeled_field<Msg>(
+    mut v: tui.View<Msg>,
+    key: str,
+    label: str,
+    mut input: tui.TextInputState,
+    placeholder: str,
+) {
+    let th = v.theme()
+    v.col_keyed(key, width: .Fill, gap: 0) { v =>
+        v.text(label,
+            foreground: th.quiet.foreground,
+            attributes: th.quiet.attributes,
+            bold: true,
+        )
+        tui.text_input_themed(mut v, "input", mut input, placeholder)
+    }
+}
+
+/// A rounded search field with a leading glyph. The input key is `"q"` within
+/// the `key` scope.
+pub fn search_bar<Msg>(
+    mut v: tui.View<Msg>,
+    key: str,
+    mut input: tui.TextInputState,
+    placeholder: str,
+) {
+    let th = v.theme()
+    v.row_keyed(key,
+        width: .Fill,
+        height: .fixed(3),
+        border: .Rounded,
+        border_color: th.border_focus,
+        padding: tui.Insets.xy(1, 0),
+        gap: 1,
+        align: .Center,
+    ) { v =>
+        v.text("⌕", foreground: th.accent.foreground, bold: true)
+        tui.text_input_themed(mut v, "q", mut input, placeholder,
+            background: th.sunken,
+            border: .None,
+        )
+    }
+}

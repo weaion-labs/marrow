@@ -1,0 +1,86 @@
+namespace marrow
+
+@derive(Copy)
+enum GalleryMsg {
+    Noop,
+}
+
+fn gallery_view(mut v: tui.View<GalleryMsg>) {
+    screen(mut v) { mut v =>
+        header_sub(mut v, "MARROW", "the blood tui toolkit")
+        let hints = Vec.with_capacity<Hint>(3u64)
+        hints.push(Hint { key: "q", label: "quit" })
+        hints.push(Hint { key: "tab", label: "focus" })
+        hints.push(Hint { key: "?", label: "help" })
+        key_hints(mut v, "hints", hints)
+        hstack(mut v, 1u8) { mut v =>
+            badge(mut v, "NEW", Tone.Accent)
+            pill(mut v, "healthy", Tone.Ok)
+            pill(mut v, "danger", Tone.Danger)
+        }
+        alert(mut v, "alert-warn", Tone.Warn, "Heads up", "Something needs your attention.")
+        hstack(mut v, 1u8) { mut v =>
+            stat(mut v, "stat-cpu", "CPU", "42%", Tone.Ok)
+            stat(mut v, "stat-mem", "MEM", "1.2G", Tone.Info)
+        }
+        progress_percent(mut v, 60u8)
+        spinner(mut v, 3u64)
+        card(mut v, "card") { mut v =>
+            v.text("inside card")
+        }
+        panel(mut v, "panel", "Panel Title") { mut v =>
+            v.text("panel body")
+        }
+        status_bar(mut v, "status", "ready", "v0.1")
+    }
+}
+
+test "gallery renders every display widget" {
+    let app = tui.TestApp.new<GalleryMsg>(100u16, 80u16)
+    app.draw { mut v => gallery_view(mut v) }
+    assert app.contains("MARROW")
+    assert app.contains("the blood tui toolkit")
+    assert app.contains("quit")
+    assert app.contains("NEW")
+    assert app.contains("healthy")
+    assert app.contains("danger")
+    assert app.contains("Heads up")
+    assert app.contains("Something needs")
+    assert app.contains("CPU")
+    assert app.contains("42%")
+    assert app.contains("MEM")
+    assert app.contains("1.2G")
+    assert app.contains("inside card")
+    assert app.contains("Panel Title")
+    assert app.contains("panel body")
+    assert app.contains("ready")
+    assert app.contains("v0.1")
+}
+
+fn sidebar_view(mut v: tui.View<GalleryMsg>) {
+    sidebar(mut v, 18u16,
+        { mut v => v.text("NAV") },
+        { mut v => v.text("CONTENT") },
+    )
+}
+
+test "sidebar renders both regions" {
+    let app = tui.TestApp.new<GalleryMsg>(60u16, 16u16)
+    app.draw { mut v => sidebar_view(mut v) }
+    assert app.contains("NAV")
+    assert app.contains("CONTENT")
+}
+
+fn center_view(mut v: tui.View<GalleryMsg>) {
+    center(mut v) { mut v =>
+        card(mut v, "c") { mut v =>
+            v.text("CENTERED")
+        }
+    }
+}
+
+test "center renders child" {
+    let app = tui.TestApp.new<GalleryMsg>(50u16, 14u16)
+    app.draw { mut v => center_view(mut v) }
+    assert app.contains("CENTERED")
+}

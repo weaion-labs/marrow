@@ -1,0 +1,108 @@
+namespace marrow
+
+@derive(std.Eq, Copy)
+enum CtrlMsg {
+    Toggle,
+    Pick { index: u64 },
+}
+
+fn checkbox_view(checked: bool, mut v: tui.View<CtrlMsg>) {
+    checkbox(mut v, "cb", "Accept terms", checked, .Toggle)
+}
+
+test "checkbox renders state and emits toggle" {
+    let app = tui.TestApp.new<CtrlMsg>(44u16, 8u16)
+    app.draw { mut v => checkbox_view(false, mut v) }
+    assert app.contains("[ ] Accept terms")
+    if app.press(terminal.KEY_ENTER, 0u8) is .Some(i) {
+        assert app.rt.view.msgs[i] == .Toggle
+    } else {
+        assert false
+    }
+    app.draw { mut v => checkbox_view(true, mut v) }
+    assert app.contains("[x] Accept terms")
+}
+
+fn segmented_view(active: u64, mut v: tui.View<CtrlMsg>) {
+    let opts = Vec.with_capacity<str>(3u64)
+    opts.push("One")
+    opts.push("Two")
+    opts.push("Three")
+    segmented(mut v, "seg", opts, active, { i => CtrlMsg.Pick { index: i } })
+}
+
+test "segmented builds one indexed message per option" {
+    let app = tui.TestApp.new<CtrlMsg>(40u16, 6u16)
+    app.draw { mut v => segmented_view(0u64, mut v) }
+    assert app.contains("One")
+    assert app.contains("Two")
+    assert app.contains("Three")
+    let msgs = app.rt.view.msgs
+    assert msgs.len() == 3u64
+    match msgs[1] {
+        .Pick { index } => assert index == 1u64,
+        _ => assert false,
+    }
+}
+
+fn list_view(mut v: tui.View<CtrlMsg>) {
+    let items = Vec.with_capacity<str>(3u64)
+    items.push("alpha")
+    items.push("beta")
+    items.push("gamma")
+    let st = ListState { selected: 1u64, offset: 0u64 }
+    select_list(mut v, "menu", items, st, { i => CtrlMsg.Pick { index: i } })
+}
+
+test "select list renders rows and click messages" {
+    let app = tui.TestApp.new<CtrlMsg>(30u16, 8u16)
+    app.draw { mut v => list_view(mut v) }
+    assert app.contains("alpha")
+    assert app.contains("beta")
+    assert app.contains("gamma")
+    // Three row click messages.
+    assert app.rt.view.msgs.len() == 3u64
+    // Click the third row (rows are 1 cell tall from y=0).
+    if app.click(6u16, 2u16) is .Some(i) {
+        match app.rt.view.msgs[i] {
+            .Pick { index } => assert index == 2u64,
+            _ => assert false,
+        }
+    } else {
+        assert false
+    }
+}
+
+test "list state keyboard navigation" {
+    let st = ListState.new()
+    assert st.selected == 0u64
+    ListState.next(mut st, 3u64)
+    assert st.selected == 1u64
+    ListState.next(mut st, 3u64)
+    assert st.selected == 2u64
+    ListState.next(mut st, 3u64)
+    assert st.selected == 2u64
+    ListState.prev(mut st)
+    assert st.selected == 1u64
+    ListState.last(mut st, 3u64)
+    assert st.selected == 2u64
+    ListState.first(mut st)
+    assert st.selected == 0u64
+    let ev = terminal.Event.Key { code: terminal.KEY_DOWN, mods: 0u8, kind: 0u8 }
+    assert ListState.handle_key(mut st, ev, 3u64, 8u64)
+    assert st.selected == 1u64
+    let home = terminal.Event.Key { code: terminal.KEY_HOME, mods: 0u8, kind: 0u8 }
+    assert ListState.handle_key(mut st, home, 3u64, 8u64)
+    assert st.selected == 0u64
+}
+
+test "text input event bridge edits state" {
+    let input = tui.TextInputState.single_line()
+    let ev = terminal.Event.Key { code: 104u32, mods: 0u8, kind: 0u8 }
+    let action = feed_input(mut input, ev)
+    assert action == tui.InputAction.Changed
+    assert input.text() == "h"
+    let resize = terminal.Event.Resize { cols: 10u32, rows: 5u32, width: 0u32, height: 0u32, inband: false }
+    assert event_key(resize) is .None
+    assert feed_input(mut input, resize) == tui.InputAction.None
+}

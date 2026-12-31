@@ -1,0 +1,211 @@
+/// Display widgets: text chrome, badges, alerts, metrics, progress and spinners.
+/// These are pure functions over a `tui.View`, so they render identically in the
+/// live runtime and the headless `tui.TestApp` used by tests and agents.
+namespace marrow
+
+/// One key/label pair for `key_hints`.
+pub struct Hint {
+    pub key: str,
+    pub label: str,
+}
+
+/// A thin horizontal divider using the theme border color.
+pub fn divider<Msg>(mut v: tui.View<Msg>) {
+    let th = v.theme()
+    v.divider(foreground: th.border, border: .Single)
+}
+
+/// Bold title followed by a divider.
+pub fn header<Msg>(mut v: tui.View<Msg>, title: str) {
+    let th = v.theme()
+    v.text(title, foreground: th.title.foreground, attributes: th.title.attributes, bold: true)
+    v.divider(foreground: th.border, border: .Single)
+}
+
+/// Bold title, quiet subtitle, then a divider.
+pub fn header_sub<Msg>(mut v: tui.View<Msg>, title: str, subtitle: str) {
+    let th = v.theme()
+    v.text(title, foreground: th.title.foreground, attributes: th.title.attributes, bold: true)
+    if subtitle.len() > 0 {
+        v.text(subtitle, foreground: th.quiet.foreground, attributes: th.quiet.attributes)
+    }
+    v.divider(foreground: th.border, border: .Single)
+}
+
+/// Themed one-row status bar with a bold left side and quiet right side.
+pub fn status_bar<Msg>(mut v: tui.View<Msg>, key: str, left: str, right: str) {
+    tui.kit.status_bar(mut v, key, left, right)
+}
+
+/// Keybinding hints rendered as accent key plus quiet label pairs.
+pub fn key_hints<Msg>(mut v: tui.View<Msg>, key: str, hints: Vec<Hint>) {
+    let th = v.theme()
+    let key_st = tui.Style {
+        foreground: th.accent.foreground,
+        attributes: th.accent.attributes,
+        bold: true,
+    }
+    let sep_st = tui.Style { foreground: th.faint.foreground }
+    let lbl_st = tui.Style {
+        foreground: th.quiet.foreground,
+        attributes: th.quiet.attributes,
+    }
+    v.row_keyed(key, width: .Fill, height: .fixed(1), gap: 2, padding: tui.Insets.x(1)) { v =>
+        for i in 0..hints.len() {
+            v.rich { v =>
+                v.span(hints[i].key, key_st)
+                v.span(" ", sep_st)
+                v.span(hints[i].label, lbl_st)
+            }
+        }
+    }
+}
+
+/// A bordered surface card with rounded border and standard padding.
+pub fn card<Msg>(mut v: tui.View<Msg>, key: str, body: (mut tui.View<Msg>) -> ()) {
+    let th = v.theme()
+    let g = v.open_col_keyed(key, tui.Box {
+        background: th.raised,
+        border: .Rounded,
+        border_color: th.border,
+        padding: tui.Insets.x(1),
+    })
+    defer v.end(move g)
+    body(mut v)
+}
+
+/// A bordered panel with a bold title and divider.
+pub fn panel<Msg>(mut v: tui.View<Msg>, key: str, title: str, body: (mut tui.View<Msg>) -> ()) {
+    let th = v.theme()
+    let g = v.open_col_keyed(key, tui.Box {
+        background: th.base,
+        border: .Single,
+        border_color: th.border,
+        padding: tui.Insets.x(1),
+    })
+    defer v.end(move g)
+    if title.len() > 0 {
+        v.text(title, foreground: th.title.foreground, attributes: th.title.attributes, bold: true)
+        v.divider(foreground: th.border, border: .Single)
+    }
+    body(mut v)
+}
+
+/// A compact colored text badge (no background fill).
+pub fn badge<Msg>(mut v: tui.View<Msg>, text: str, tone: Tone) {
+    let th = v.theme()
+    let pen = tone_ink(th, tone)
+    let st = tui.Style {
+        foreground: pen.foreground,
+        attributes: pen.attributes,
+        bold: true,
+    }
+    v.badge(text, st)
+}
+
+/// A compact tinted pill with a background fill and readable foreground.
+pub fn pill<Msg>(mut v: tui.View<Msg>, text: str, tone: Tone) {
+    let th = v.theme()
+    let pen = tone_ink(th, tone)
+    let bg = tui.Color.tint(th.raised, pen.foreground, 42)
+    let fg = contrast_on(bg, pen.foreground)
+    let st = tui.Style {
+        foreground: fg,
+        background: bg,
+        attributes: pen.attributes,
+        bold: true,
+    }
+    v.badge(text, st)
+}
+
+/// A bordered callout with a tone-colored glyph, title and wrapped message.
+pub fn alert<Msg>(mut v: tui.View<Msg>, key: str, tone: Tone, title: str, message: str) {
+    let th = v.theme()
+    let pen = tone_ink(th, tone)
+    let glyph = tone_glyph(tone)
+    let title_st = tui.Style {
+        foreground: pen.foreground,
+        attributes: pen.attributes,
+        bold: true,
+    }
+    let glyph_st = tui.Style {
+        foreground: pen.foreground,
+        attributes: pen.attributes,
+        bold: true,
+    }
+    v.col_keyed(key,
+        width: .Fill,
+        border: .Rounded,
+        border_color: pen.foreground,
+        padding: tui.Insets.xy(1, 1),
+        gap: 0,
+    ) { v =>
+        v.rich { v =>
+            v.span(glyph, glyph_st)
+            v.span("  ", tui.Style {})
+            v.span(title, title_st)
+        }
+        if message.len() > 0 {
+            v.text(message, width: .Fill, wrap: true)
+        }
+    }
+}
+
+/// A metric tile: quiet label over a large colored value.
+pub fn stat<Msg>(mut v: tui.View<Msg>, key: str, label: str, value: str, tone: Tone) {
+    let th = v.theme()
+    let pen = tone_ink(th, tone)
+    v.col_keyed(key,
+        min_width: 16,
+        border: .Rounded,
+        border_color: th.border,
+        padding: tui.Insets.xy(1, 0),
+    ) { v =>
+        v.text(label, foreground: th.quiet.foreground, attributes: th.quiet.attributes)
+        v.text(value, foreground: pen.foreground, attributes: pen.attributes, bold: true)
+    }
+}
+
+/// A one-row progress bar from a permille value (`0..=1000`).
+pub fn progress<Msg>(mut v: tui.View<Msg>, permille: u16) {
+    let th = v.theme()
+    v.progress(
+        foreground: th.accent.foreground,
+        track_color: th.sunken,
+        permille: permille,
+    )
+}
+
+/// A one-row progress bar from a percentage (`0..=100`).
+pub fn progress_percent<Msg>(mut v: tui.View<Msg>, percent: u8) {
+    let clamped = if percent > 100 { 100u16 } else { percent.to_u16() }
+    progress(mut v, clamped * 10u16)
+}
+
+/// A tone-colored progress bar from permille.
+pub fn progress_tone<Msg>(mut v: tui.View<Msg>, permille: u16, tone: Tone) {
+    let th = v.theme()
+    let pen = tone_ink(th, tone)
+    v.progress(
+        foreground: pen.foreground,
+        track_color: th.sunken,
+        permille: permille,
+    )
+}
+
+/// An animated spinner glyph for the given frame counter.
+pub fn spinner<Msg>(mut v: tui.View<Msg>, frame: u64) {
+    let th = v.theme()
+    let glyph = tui.kit.spinner_glyph(frame, .Braille)
+    v.text(glyph, foreground: th.accent.foreground, bold: true)
+}
+
+/// A spinner followed by a label on one row.
+pub fn spinner_label<Msg>(mut v: tui.View<Msg>, key: str, frame: u64, label: str) {
+    let th = v.theme()
+    let glyph = tui.kit.spinner_glyph(frame, .Braille)
+    v.row_keyed(key, gap: 1, height: .fixed(1)) { v =>
+        v.text(glyph, foreground: th.accent.foreground, bold: true)
+        v.text(label, foreground: th.text.foreground, attributes: th.text.attributes)
+    }
+}

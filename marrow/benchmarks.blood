@@ -1,0 +1,115 @@
+/// Headless throughput benchmarks for the marrow component layer.
+///
+/// Run from the repository root:
+///   blood bench -k marrow
+///
+/// These render through the exact retained layout + raster + encode pipeline
+/// used by live apps, but without a TTY, so numbers are reproducible in CI.
+namespace marrow
+
+@derive(Copy)
+enum BenchMsg {
+    Noop,
+    Pick { i: u64 },
+}
+
+fn bench_values() -> Vec<u64> {
+    let v = Vec.with_capacity<u64>(24u64)
+    for i in 0..24u64 {
+        v.push((i * 7u64) % 19u64 + 1u64)
+    }
+    v
+}
+
+fn bench_dense_view(mut v: tui.View<BenchMsg>) {
+    let values = bench_values()
+    let headers = Vec.with_capacity<str>(4u64)
+    headers.push("Service")
+    headers.push("Region")
+    headers.push("RPS")
+    headers.push("P99")
+    let rows = Vec.with_capacity<Vec<str>>(18u64)
+    for r in 0..18u64 {
+        let row = Vec.with_capacity<str>(4u64)
+        row.push("svc-${r}")
+        row.push("eu-${r % 4u64}")
+        row.push("${r * 137u64}")
+        row.push("${8u64 + r % 20u64}ms")
+        rows.push(row)
+    }
+    let hints = Vec.with_capacity<Hint>(4u64)
+    hints.push(Hint { key: "1-4", label: "tabs" })
+    hints.push(Hint { key: "/", label: "commands" })
+    hints.push(Hint { key: "arrows", label: "move" })
+    hints.push(Hint { key: "q", label: "quit" })
+
+    screen(mut v) { mut v =>
+        header_sub(mut v, "marrow benchmark", "dense dashboard frame")
+        hstack(mut v, 1u8) { mut v =>
+            stat(mut v, "a", "USERS", "12.4k", Tone.Accent)
+            stat(mut v, "b", "HEALTH", "99.98%", Tone.Ok)
+            stat(mut v, "c", "P99", "8ms", Tone.Info)
+            stat(mut v, "d", "ERRORS", "0.02%", Tone.Warn)
+        }
+        card(mut v, "charts") { mut v =>
+            sparkline(mut v, values)
+            area_chart(mut v, "area", values, 5u64)
+        }
+        data_table(mut v, "table", headers, rows, table_state(), 12u64)
+        key_hints(mut v, "hints", hints)
+        status_bar(mut v, "status", "bench", "120x40")
+    }
+}
+
+/// Renders a dense dashboard frame repeatedly.
+pub fn bench_dense_dashboard(mut b: std.perf.Bencher) -> u64 {
+    let app = tui.TestApp.new<BenchMsg>(120u16, 40u16)
+    while b.step() {
+        app.draw { mut v => bench_dense_view(mut v) }
+    }
+    app.rt.node_count()
+}
+
+/// Builds a large table and renders only the windowed viewport rows.
+pub fn bench_windowed_table(mut b: std.perf.Bencher) -> u64 {
+    let headers = Vec.with_capacity<str>(5u64)
+    headers.push("ID")
+    headers.push("Name")
+    headers.push("Owner")
+    headers.push("State")
+    headers.push("Updated")
+    let rows = Vec.with_capacity<Vec<str>>(2000u64)
+    for r in 0..2000u64 {
+        let row = Vec.with_capacity<str>(5u64)
+        row.push("#${r}")
+        row.push("item-${r}")
+        row.push("team-${r % 12u64}")
+        row.push("active")
+        row.push("${r % 60u64}m")
+        rows.push(row)
+    }
+    let st = table_state()
+    let app = tui.TestApp.new<BenchMsg>(120u16, 40u16)
+    while b.step() {
+        app.draw { mut v =>
+            data_table(mut v, "big", headers, rows, st, 36u64)
+        }
+    }
+    app.rt.node_count()
+}
+
+/// Renders a 500-row select list (full node throughput, no virtualization).
+pub fn bench_select_list(mut b: std.perf.Bencher) -> u64 {
+    let items = Vec.with_capacity<str>(500u64)
+    for i in 0..500u64 {
+        items.push("Mailbox item ${i}")
+    }
+    let st = ListState { selected: 120u64, offset: 0u64 }
+    let app = tui.TestApp.new<BenchMsg>(100u16, 40u16)
+    while b.step() {
+        app.draw { mut v =>
+            select_list(mut v, "list", items, st, { i => BenchMsg.Pick { i: i } })
+        }
+    }
+    app.rt.node_count()
+}

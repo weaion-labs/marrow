@@ -1,0 +1,58 @@
+namespace marrow
+
+@derive(Copy)
+enum InspectMsg {
+    Go,
+}
+
+fn inspect_view(mut v: tui.View<InspectMsg>) {
+    screen(mut v) { mut v =>
+        header(mut v, "Inspector Demo")
+        v.button("go", "Inspect Me", .Go)
+        badge(mut v, "live", Tone.Ok)
+    }
+}
+
+test "inspect nodes expose kind bounds text and interaction" {
+    let app = tui.TestApp.new<InspectMsg>(60u16, 16u16)
+    app.draw { mut v => inspect_view(mut v) }
+    let nodes = inspect_nodes(app)
+    assert nodes.len() > 3u64
+    let buttons = 0u64
+    let clickable = 0u64
+    for i in 0..nodes.len() {
+        if nodes[i].kind == "button" {
+            buttons += 1
+        }
+        if nodes[i].clickable {
+            clickable += 1
+        }
+        if nodes[i].text.contains("Inspect Me") {
+            assert nodes[i].width > 0u64
+            assert nodes[i].height > 0u64
+        }
+    }
+    assert buttons >= 1u64
+    assert clickable >= 1u64
+}
+
+test "inspect json and tree contain content" {
+    let app = tui.TestApp.new<InspectMsg>(60u16, 16u16)
+    app.draw { mut v => inspect_view(mut v) }
+    let json = inspect_json(app)
+    assert json.contains("Inspector Demo")
+    assert json.contains("Inspect Me")
+    assert json.contains("button")
+    assert json.contains("clickable")
+    let tree = inspect_tree(app)
+    assert tree.contains("Inspector Demo")
+    assert tree.contains("Inspect Me")
+    assert tree.contains("button#")
+    let snap = snapshot(app)
+    assert snap.contains("Inspector Demo")
+}
+
+test "snapshot diff reports equality and differences" {
+    assert snapshot_diff("a\nb", "a\nb") is .None
+    assert snapshot_diff("a\nb", "a\nc") is .Some(_)
+}

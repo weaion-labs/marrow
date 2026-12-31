@@ -1,0 +1,168 @@
+/// Agent-facing inspection and snapshot tools.
+///
+/// A headless `tui.TestApp` already renders without a terminal. These helpers
+/// turn its retained node tree into (1) a stable JSON document an AI agent can
+/// parse, (2) a compact human-readable tree with bounds and text, and (3) plain
+/// and ANSI snapshots. This is the primary way agents verify a marrow screen
+/// without vision or a TTY.
+namespace marrow
+
+/// One flattened retained node in the semantic tree.
+@derive(std.Json)
+pub struct NodeInfo {
+    pub index: u64,
+    pub parent: i64,
+    pub depth: u64,
+    pub kind: str,
+    pub x: u64,
+    pub y: u64,
+    pub width: u64,
+    pub height: u64,
+    pub text: str,
+    pub clickable: bool,
+    pub focusable: bool,
+}
+
+/// Short stable name for a layout node kind.
+pub fn node_kind_name(kind: tui.engine.NodeKind) -> str {
+    match kind {
+        .Box => "box",
+        .Row => "row",
+        .Col => "col",
+        .Text => "text",
+        .RichText => "rich",
+        .Spacer => "spacer",
+        .Divider => "divider",
+        .DividerV => "divider-v",
+        .Button => "button",
+        .Badge => "badge",
+        .Progress => "progress",
+        .Scroll => "scroll",
+        .Overlay => "overlay",
+        .Canvas => "canvas",
+        .Input => "input",
+    }
+}
+
+fn node_depth(d: tui.engine.Decl, start: u64) -> u64 {
+    loop (cur: u32 = d.parent[start], depth: u64 = 0u64, guard: u64 = 0u64) {
+        if cur == tui.engine.NO_NODE || guard >= 64u64 {
+            break depth
+        }
+        let p = d.parent[cur.to_u64()]
+        continue(p, depth + 1u64, guard + 1u64)
+    }
+}
+
+fn node_text(d: tui.engine.Decl, i: u64) -> str {
+    let off = d.text_off[i].to_u64()
+    let len = d.text_len[i].to_u64()
+    if len == 0 {
+        return ""
+    }
+    let end = off + len
+    if end > d.text.len() {
+        return ""
+    }
+    d.text[off..end].clone()
+}
+
+fn collect_nodes(d: tui.engine.Decl, laid: tui.engine.Laid) -> Vec<NodeInfo> {
+    let n = d.len()
+    let out = Vec.with_capacity<NodeInfo>(n)
+    for i in 0..n {
+        let parent_u = d.parent[i]
+        let parent = if parent_u == tui.engine.NO_NODE {
+            -1i64
+        } else {
+            parent_u.to_u64().to_i64()
+        }
+        let depth = node_depth(d, i)
+        let x = 0u64
+        let y = 0u64
+        let w = 0u64
+        let h = 0u64
+        if i < laid.rect.len() {
+            let r = laid.rect[i]
+            x = r.x.to_u64()
+            y = r.y.to_u64()
+            w = r.w.to_u64()
+            h = r.h.to_u64()
+        }
+        let clickable = d.msg_idx[i] != tui.engine.NO_MSG
+        let focusable = (d.focus_flags[i] & tui.engine.FOCUS_CAN) != 0
+        out.push(NodeInfo {
+            index: i,
+            parent,
+            depth,
+            kind: node_kind_name(d.kind[i]),
+            x,
+            y,
+            width: w,
+            height: h,
+            text: node_text(d, i),
+            clickable,
+            focusable,
+        })
+    }
+    out
+}
+
+/// Returns the flattened semantic tree for a rendered test app.
+pub fn inspect_nodes<Msg>(app: tui.TestApp<Msg>) -> Vec<NodeInfo> {
+    collect_nodes(app.rt.view.decl, app.rt.laid)
+}
+
+/// Pretty-printed JSON semantic tree. Agents can assert on `kind`, `text`,
+/// bounds and interaction flags.
+pub fn inspect_json<Msg>(app: tui.TestApp<Msg>) -> str {
+    std.json.encode_pretty(inspect_nodes(app))
+}
+
+/// Compact indented tree with bounds, flags and text, for humans and logs.
+pub fn inspect_tree<Msg>(app: tui.TestApp<Msg>) -> str {
+    let d = app.rt.view.decl
+    let laid = app.rt.laid
+    let n = d.len()
+    let out = ""
+    for i in 0..n {
+        let depth = node_depth(d, i)
+        let indent = ""
+        for _ in 0..depth {
+            indent.push("  ")
+        }
+        let kind = node_kind_name(d.kind[i])
+        let bounds = ""
+        if i < laid.rect.len() {
+            let r = laid.rect[i]
+            bounds = "${r.x},${r.y} ${r.w}x${r.h}"
+        }
+        let flags = ""
+        if d.msg_idx[i] != tui.engine.NO_MSG {
+            flags.push(" click")
+        }
+        if (d.focus_flags[i] & tui.engine.FOCUS_CAN) != 0 {
+            flags.push(" focus")
+        }
+        let raw = node_text(d, i)
+        let txt = raw.replace("\n", " ")
+        out.push("${indent}${kind}#${i} [${bounds}]${flags} ${txt}\n")
+    }
+    out
+}
+
+/// The plain-text screen snapshot (rows joined by newlines).
+pub fn snapshot<Msg>(app: tui.TestApp<Msg>) -> str {
+    app.text()
+}
+
+/// The encoded ANSI snapshot (useful for renderer/golden tests).
+pub fn snapshot_ansi<Msg>(app: tui.TestApp<Msg>) -> str {
+    app.ansi_str()
+}
+
+/// Compares an expected and actual snapshot, returning a readable diff when
+/// they differ, or `None` when equal.
+pub fn snapshot_diff(want: str, got: str) -> Option<str> {
+    tui.golden_diff(want, got)
+}

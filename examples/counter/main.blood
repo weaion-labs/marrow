@@ -1,0 +1,102 @@
+/// The smallest useful marrow app: a counter with buttons and keys.
+///
+/// Run from the repository root:
+///   blood run examples/counter/main.blood
+/// or:
+///   blood run counter.main
+namespace counter
+
+@derive(Copy)
+enum Msg {
+    Add,
+    Sub,
+    Reset,
+}
+
+@derive(Copy)
+struct State {
+    count: i64,
+}
+
+fn view(s: State, mut v: tui.View<Msg>) {
+    marrow.screen(mut v) { mut v =>
+        marrow.center(mut v) { mut v =>
+            marrow.card(mut v, "counter") { mut v =>
+                marrow.vstack(mut v, 1u8) { mut v =>
+                    marrow.header_sub(mut v, "marrow counter", "a tiny retained-frame demo")
+                    v.text("${s.count}", bold: true)
+                    marrow.hstack(mut v, 1u8) { mut v =>
+                        marrow.button_ghost(mut v, "sub", "- 1", .Sub)
+                        marrow.button_primary(mut v, "add", "+ 1", .Add)
+                        marrow.button_ghost(mut v, "reset", "reset", .Reset)
+                    }
+                    marrow.key_hints(mut v, "hints", [
+                        marrow.Hint { key: "up/down", label: "change" },
+                        marrow.Hint { key: "r", label: "reset" },
+                        marrow.Hint { key: "q", label: "quit" },
+                    ])
+                }
+            }
+        }
+    }
+}
+
+fn update(mut s: State, move msg: Msg) -> tui.Action {
+    match msg {
+        .Add => {
+            s.count += 1
+            .Redraw
+        }
+        .Sub => {
+            s.count -= 1
+            .Redraw
+        }
+        .Reset => {
+            s.count = 0
+            .Redraw
+        }
+    }
+}
+
+fn on_key(mut s: State, ev: terminal.Event, _bytes: [u8]) -> tui.Action {
+    if marrow.is_quit_key(ev) {
+        return .Quit
+    }
+    match marrow.nav(ev) {
+        .Up | .Right => {
+            s.count += 1
+            .Redraw
+        }
+        .Down | .Left => {
+            s.count -= 1
+            .Redraw
+        }
+        _ => {
+            if marrow.is_char(ev, 114u32) {
+                s.count = 0
+                .Redraw
+            } else {
+                .None
+            }
+        }
+    }
+}
+
+pub fn main() -> u8 {
+    provide {
+        std.sys.Host,
+        std.os.Libc,
+        std.os.ExitCleanup,
+        terminal.HostSys,
+        terminal.TermWakeCtlSys,
+    } {
+        let state = State { count: 0 }
+        marrow.run(
+            mut state,
+            marrow.Config { title: "marrow counter" },
+            { mut s, mut v => view(s, mut v) },
+            { mut s, move m => update(mut s, m) },
+            { mut s, ev, b => on_key(mut s, ev, b) },
+        )
+    }
+}

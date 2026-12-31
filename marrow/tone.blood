@@ -1,0 +1,51 @@
+/// Semantic tone used by marrow widgets. Unlike raw colors, tones adapt to the
+/// active `tui.Theme`, so components stay correct in dark, light and high
+/// contrast terminals.
+namespace marrow
+
+/// Semantic color role for a widget or piece of content.
+@derive(std.Eq, std.Show, Copy)
+pub enum Tone {
+    Neutral,
+    Accent,
+    Info,
+    Ok,
+    Warn,
+    Danger,
+}
+
+/// The foreground ink (color + text attributes) for a tone.
+pub fn tone_ink(th: tui.Theme, tone: Tone) -> tui.InkPen {
+    match tone {
+        .Neutral => th.text,
+        .Accent => th.accent,
+        .Info => th.link,
+        .Ok => th.ok,
+        .Warn => th.warn,
+        .Danger => th.danger,
+    }
+}
+
+/// The solid surface color used for a tone (badges, fills, selected rows).
+pub fn tone_surface(th: tui.Theme, tone: Tone) -> tui.Color {
+    match tone {
+        .Neutral => th.raised,
+        .Accent => th.selected,
+        .Info => th.selected,
+        .Ok => th.selected,
+        .Warn => th.selected,
+        .Danger => th.selected,
+    }
+}
+
+/// A short glyph used to mark a tone in alerts and status lines.
+pub fn tone_glyph(tone: Tone) -> str {
+    match tone {
+        .Neutral => "•",
+        .Accent => "◆",
+        .Info => "ℹ",
+        .Ok => "✓",
+        .Warn => "!",
+        .Danger => "✕",
+    }
+}

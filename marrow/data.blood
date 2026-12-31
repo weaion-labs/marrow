@@ -1,0 +1,95 @@
+/// High-level data table built on the retained `tui.kit` table state.
+///
+/// Columns share width equally (weight `1`), so headers and cells align without
+/// a per-frame width-resolution pass. Pair with `tui.kit.TableState` (or
+/// `marrow.table_state`) and `table_key` for keyboard navigation, sorting
+/// state and viewport windowing.
+namespace marrow
+
+/// Creates a fresh table selection/scroll/sort state.
+pub fn table_state() -> tui.kit.TableState {
+    tui.kit.TableState.new()
+}
+
+/// Forwards a key event to the table state. Returns true when the visible
+/// selection or scroll offset changed.
+pub fn table_key(
+    mut st: tui.kit.TableState,
+    ev: terminal.Event,
+    row_count: u64,
+    view_rows: u64,
+) -> bool {
+    tui.kit.TableState.handle_key(mut st, ev, row_count, view_rows)
+}
+
+/// Renders a header row plus the windowed body for `rows`.
+///
+/// `headers` and every row should have the same column count; ragged rows are
+/// padded with empty cells. `view_rows` is the number of body rows visible.
+pub fn data_table<Msg>(
+    mut v: tui.View<Msg>,
+    key: str,
+    headers: [str],
+    rows: [Vec<str>],
+    st: tui.kit.TableState,
+    view_rows: u64,
+) {
+    let th = v.theme()
+    let cols_n = headers.len()
+    let row_count = rows.len()
+    let vr = if view_rows == 0 { 10u64 } else { view_rows }
+    let bounds = tui.kit.TableState.visible_bounds(st, row_count, vr)
+    let first = bounds.0
+    let end = bounds.1
+
+    v.col_keyed(key, width: .Fill) { v =>
+        v.row_keyed("head",
+            width: .Fill,
+            height: .fixed(1),
+            gap: 1,
+            background: th.raised,
+            padding: tui.Insets.x(1),
+        ) { v =>
+            for c in 0..cols_n {
+                v.text(headers[c],
+                    width: tui.Sizing.fill_weight(1),
+                    foreground: th.quiet.foreground,
+                    attributes: th.quiet.attributes,
+                    bold: true,
+                )
+            }
+        }
+
+        if row_count == 0 {
+            v.text("  No rows", foreground: th.faint.foreground)
+        }
+
+        for r in first..end {
+            let selected = r == st.selected
+            let bg = if selected { th.selected } else { tui.Color.default() }
+            let fg = if selected {
+                contrast_on(th.selected, th.text.foreground)
+            } else {
+                th.text.foreground
+            }
+            v.indexed(r) { v =>
+                v.row_keyed("tr",
+                    width: .Fill,
+                    height: .fixed(1),
+                    gap: 1,
+                    background: bg,
+                    padding: tui.Insets.x(1),
+                ) { v =>
+                    let row = rows[r]
+                    for c in 0..cols_n {
+                        let cell = if c < row.len() { row[c] } else { "" }
+                        v.text(cell,
+                            width: tui.Sizing.fill_weight(1),
+                            foreground: fg,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

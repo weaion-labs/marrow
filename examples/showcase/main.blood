@@ -1,0 +1,487 @@
+namespace showcase
+
+const LIST_COUNT: u64 = 6u64
+const ROW_COUNT: u64 = 6u64
+
+@derive(Copy)
+enum Msg {
+    SetTab { i: u64 },
+    ToggleNotify,
+    ToggleDark,
+    SetMode { i: u64 },
+    VolUp,
+    VolDown,
+    PickList { i: u64 },
+    OpenPalette,
+    ClosePalette,
+    PalettePick { i: u64 },
+    OpenConfirm,
+    ConfirmYes,
+    ConfirmNo,
+    OpenAbout,
+    CloseAbout,
+    SayHello,
+    AddProgress,
+    Refresh,
+}
+
+struct State {
+    tab: u64,
+    notify: bool,
+    dark: bool,
+    mode: u64,
+    volume: u64,
+    list: marrow.ListState,
+    table: tui.kit.TableState,
+    palette: marrow.PaletteState,
+    toasts: marrow.ToastState,
+    confirm_open: bool,
+    about_open: bool,
+    name: tui.TextInputState,
+    greeting: str,
+    progress: u16,
+}
+
+fn init() -> State {
+    State {
+        tab: 0,
+        notify: true,
+        dark: true,
+        mode: 0,
+        volume: 60,
+        list: marrow.ListState.new(),
+        table: marrow.table_state(),
+        palette: marrow.PaletteState.new(),
+        toasts: marrow.ToastState.new(),
+        confirm_open: false,
+        about_open: false,
+        name: tui.TextInputState.single_line().with_text("Ada"),
+        greeting: "Hello, Ada!",
+        progress: 420,
+    }
+}
+
+fn tab_labels() -> Vec<str> {
+    let v = Vec.with_capacity<str>(4u64)
+    v.push("Overview")
+    v.push("Controls")
+    v.push("Data")
+    v.push("Forms")
+    v
+}
+
+fn list_items() -> Vec<str> {
+    let v = Vec.with_capacity<str>(LIST_COUNT)
+    v.push("Inbox")
+    v.push("Starred")
+    v.push("Drafts")
+    v.push("Sent")
+    v.push("Archive")
+    v.push("Spam")
+    v
+}
+
+fn table_headers() -> Vec<str> {
+    let v = Vec.with_capacity<str>(3u64)
+    v.push("Name")
+    v.push("Role")
+    v.push("Load")
+    v
+}
+
+fn table_rows() -> Vec<Vec<str>> {
+    let rows = Vec.with_capacity<Vec<str>>(ROW_COUNT)
+    let data = [
+        ["Ada", "engine", "42"],
+        ["Lin", "kernel", "18"],
+        ["Grace", "compiler", "77"],
+        ["Alan", "runtime", "7"],
+        ["Edsger", "verify", "63"],
+        ["Margaret", "tools", "31"],
+    ]
+    for r in 0..ROW_COUNT {
+        let row = Vec.with_capacity<str>(3u64)
+        row.push(data[r][0].clone())
+        row.push(data[r][1].clone())
+        row.push(data[r][2].clone())
+        rows.push(row)
+    }
+    rows
+}
+
+fn palette_items() -> Vec<marrow.PaletteItem> {
+    let v = Vec.with_capacity<marrow.PaletteItem>(6u64)
+    v.push(marrow.PaletteItem { id: "overview", title: "Go to Overview", hint: "1" })
+    v.push(marrow.PaletteItem { id: "controls", title: "Go to Controls", hint: "2" })
+    v.push(marrow.PaletteItem { id: "data", title: "Go to Data", hint: "3" })
+    v.push(marrow.PaletteItem { id: "forms", title: "Go to Forms", hint: "4" })
+    v.push(marrow.PaletteItem { id: "about", title: "About marrow", hint: "a" })
+    v.push(marrow.PaletteItem { id: "reset", title: "Reset progress", hint: "x" })
+    v
+}
+
+fn chart_values() -> Vec<u64> {
+    let v = Vec.with_capacity<u64>(12u64)
+    let seed = [3u64, 7, 4, 9, 6, 12, 8, 14, 10, 16, 11, 18]
+    for i in 0..12u64 {
+        v.push(seed[i])
+    }
+    v
+}
+
+fn hints() -> Vec<marrow.Hint> {
+    let v = Vec.with_capacity<marrow.Hint>(5u64)
+    v.push(marrow.Hint { key: "1-4", label: "tabs" })
+    v.push(marrow.Hint { key: "/", label: "commands" })
+    v.push(marrow.Hint { key: "arrows", label: "move" })
+    v.push(marrow.Hint { key: "a", label: "about" })
+    v.push(marrow.Hint { key: "q", label: "quit" })
+    v
+}
+
+fn apply_palette(mut s: State, index: u64) {
+    s.palette.open = false
+    if index < 4u64 {
+        s.tab = index
+    } else if index == 4u64 {
+        s.about_open = true
+    } else {
+        s.confirm_open = true
+    }
+    marrow.ToastState.push(mut s.toasts, marrow.Tone.Info, "Command applied")
+}
+
+fn say_hello(mut s: State) {
+    let name = s.name.text().clone()
+    s.greeting = "Hello, ${name}!"
+}
+
+fn update(mut s: State, move msg: Msg) -> tui.Action {
+    match msg {
+        .SetTab { i } => {
+            s.tab = i
+            .Redraw
+        }
+        .ToggleNotify => {
+            s.notify = !s.notify
+            .Redraw
+        }
+        .ToggleDark => {
+            s.dark = !s.dark
+            .Redraw
+        }
+        .SetMode { i } => {
+            s.mode = i
+            .Redraw
+        }
+        .VolUp => {
+            if s.volume < 100u64 {
+                s.volume += 5u64
+            }
+            .Redraw
+        }
+        .VolDown => {
+            if s.volume > 0u64 {
+                s.volume -= 5u64
+            }
+            .Redraw
+        }
+        .PickList { i } => {
+            marrow.ListState.select(mut s.list, i, LIST_COUNT)
+            marrow.ToastState.push(mut s.toasts, marrow.Tone.Accent, "Selected row ${i}")
+            .Redraw
+        }
+        .OpenPalette => {
+            marrow.PaletteState.open_palette(mut s.palette)
+            .Redraw
+        }
+        .ClosePalette => {
+            s.palette.open = false
+            .Redraw
+        }
+        .PalettePick { i } => {
+            apply_palette(mut s, i)
+            .Redraw
+        }
+        .OpenConfirm => {
+            s.confirm_open = true
+            .Redraw
+        }
+        .ConfirmYes => {
+            s.confirm_open = false
+            s.progress = 0u16
+            marrow.ToastState.push(mut s.toasts, marrow.Tone.Ok, "Progress reset")
+            .Redraw
+        }
+        .ConfirmNo => {
+            s.confirm_open = false
+            .Redraw
+        }
+        .OpenAbout => {
+            s.about_open = true
+            .Redraw
+        }
+        .CloseAbout => {
+            s.about_open = false
+            .Redraw
+        }
+        .SayHello => {
+            say_hello(mut s)
+            .Redraw
+        }
+        .AddProgress => {
+            let next = s.progress + 100u16
+            s.progress = if next > 1000u16 { 1000u16 } else { next }
+            .Redraw
+        }
+        .Refresh => {
+            s.progress = 420u16
+            marrow.ToastState.push(mut s.toasts, marrow.Tone.Ok, "Refreshed")
+            .Redraw
+        }
+    }
+}
+
+fn tab_overview(mut s: State, mut v: tui.View<Msg>) {
+    let values = chart_values()
+    let frame = v.now() / 120000000u64
+    marrow.vstack(mut v, 1u8) { mut v =>
+        marrow.hstack(mut v, 1u8) { mut v =>
+            marrow.stat(mut v, "st-users", "USERS", "12.4k", marrow.Tone.Accent)
+            marrow.stat(mut v, "st-ok", "HEALTH", "99.98%", marrow.Tone.Ok)
+            marrow.stat(mut v, "st-ms", "P99", "8ms", marrow.Tone.Info)
+        }
+        marrow.card(mut v, "chart-card") { mut v =>
+            v.text("Throughput", bold: true)
+            marrow.sparkline(mut v, values)
+            marrow.area_chart(mut v, "area", values, 4u64)
+        }
+        marrow.card(mut v, "progress-card") { mut v =>
+            v.text("Upload ${s.progress / 10}/100", bold: true)
+            marrow.progress(mut v, s.progress)
+            marrow.hstack(mut v, 1u8) { mut v =>
+                marrow.button_primary(mut v, "add", "Add 10%", Msg.AddProgress)
+                marrow.button_ghost(mut v, "refresh", "Refresh", Msg.Refresh)
+                marrow.button_danger(mut v, "reset", "Reset", Msg.OpenConfirm)
+            }
+        }
+        marrow.hstack(mut v, 1u8) { mut v =>
+            marrow.spinner(mut v, frame)
+            v.text("background sync active")
+        }
+    }
+}
+
+fn tab_controls(mut s: State, mut v: tui.View<Msg>) {
+    let items = list_items()
+    marrow.hstack(mut v, 2u8) { mut v =>
+        marrow.card(mut v, "toggles") { mut v =>
+            marrow.vstack(mut v, 1u8) { mut v =>
+                v.text("Settings", bold: true)
+                marrow.checkbox(mut v, "notify", "Notifications", s.notify, Msg.ToggleNotify)
+                marrow.toggle(mut v, "dark", "Dark theme", s.dark, Msg.ToggleDark)
+                marrow.radio(mut v, "m0", "Compact", s.mode == 0u64, Msg.SetMode { i: 0u64 })
+                marrow.radio(mut v, "m1", "Comfortable", s.mode == 1u64, Msg.SetMode { i: 1u64 })
+                marrow.hstack(mut v, 1u8) { mut v =>
+                    marrow.button_ghost(mut v, "vdown", "-", Msg.VolDown)
+                    v.text("Volume ${s.volume}%")
+                    marrow.button_primary(mut v, "vup", "+", Msg.VolUp)
+                }
+            }
+        }
+        marrow.card(mut v, "list-card") { mut v =>
+            marrow.vstack(mut v, 0u8) { mut v =>
+                v.text("Mailboxes (arrows + enter)", bold: true)
+                marrow.select_list(mut v, "mail", items, s.list,
+                    { i => Msg.PickList { i: i } })
+            }
+        }
+    }
+}
+
+fn tab_data(mut s: State, mut v: tui.View<Msg>) {
+    let headers = table_headers()
+    let rows = table_rows()
+    marrow.card(mut v, "table-card") { mut v =>
+        marrow.vstack(mut v, 1u8) { mut v =>
+            v.text("Team load (up/down, j/k handled by table state)", bold: true)
+            marrow.data_table(mut v, "team", headers, rows, s.table, 8u64)
+            marrow.bar_row(mut v, "Ada", 42u64, 100u64, 16u64)
+            marrow.bar_row(mut v, "Grace", 77u64, 100u64, 16u64)
+            marrow.bar_row(mut v, "Margaret", 31u64, 100u64, 16u64)
+        }
+    }
+}
+
+fn tab_form(mut s: State, mut v: tui.View<Msg>) {
+    marrow.card(mut v, "form-card") { mut v =>
+        marrow.vstack(mut v, 1u8) { mut v =>
+            v.text("Say hello", bold: true)
+            marrow.labeled_field(mut v, "name-field", "Your name", mut s.name, "type a name")
+            marrow.hstack(mut v, 1u8) { mut v =>
+                marrow.button_primary(mut v, "hello", "Greet", Msg.SayHello)
+                v.text(s.greeting)
+            }
+            v.text("Tip: Enter greets. q is captured while typing.", dim: true)
+        }
+    }
+}
+
+fn view(mut s: State, mut v: tui.View<Msg>) {
+    marrow.screen(mut v) { mut v =>
+        marrow.header_sub(mut v, "marrow showcase", "forty-plus widgets, one retained frame tree")
+        let labels = tab_labels()
+        marrow.tabs_bar(mut v, "tabs", labels, s.tab, { i => Msg.SetTab { i: i } })
+        marrow.grow(mut v) { mut v =>
+            match s.tab {
+                0 => tab_overview(mut s, mut v),
+                1 => tab_controls(mut s, mut v),
+                2 => tab_data(mut s, mut v),
+                _ => tab_form(mut s, mut v),
+            }
+        }
+        let h = hints()
+        marrow.key_hints(mut v, "hints", h)
+        let right = "tab ${s.tab + 1}/4"
+        marrow.status_bar(mut v, "status", "marrow showcase", right)
+        marrow.toast_stack(mut v, "toasts", s.toasts.items)
+        if s.confirm_open {
+            marrow.confirm(mut v, "confirm", "Reset progress?",
+                "Set the demo progress back to zero?",
+                Msg.ConfirmYes, Msg.ConfirmNo)
+        }
+        if s.about_open {
+            marrow.modal(mut v, "about", "About marrow", { mut v =>
+                v.text("An ergonomic, agent-friendly TUI toolkit written in Blood.")
+                v.text("Retained integer layout, damage-tracked output, headless JSON inspection.")
+            })
+        }
+        marrow.command_palette(mut v, "palette", palette_items(), mut s.palette,
+            { i => Msg.PalettePick { i: i } }, Msg.ClosePalette)
+    }
+}
+
+fn on_key(mut s: State, ev: terminal.Event, _bytes: [u8]) -> tui.Action {
+    if s.palette.open {
+        let items = palette_items()
+        let outcome = marrow.PaletteState.handle_key(mut s.palette, ev, items)
+        match outcome {
+            .Submit { index } => apply_palette(mut s, index),
+            _ => {}
+        }
+        return .Redraw
+    }
+    if s.confirm_open {
+        let nav = marrow.nav(ev)
+        if nav == marrow.Nav.Confirm || marrow.is_char(ev, 121u32) {
+            s.confirm_open = false
+            marrow.ToastState.push(mut s.toasts, marrow.Tone.Ok, "Progress reset")
+            s.progress = 0u16
+            return .Redraw
+        }
+        if nav == marrow.Nav.Cancel || marrow.is_char(ev, 110u32) {
+            s.confirm_open = false
+            return .Redraw
+        }
+        return .None
+    }
+    if s.about_open {
+        let nav = marrow.nav(ev)
+        if nav == marrow.Nav.Cancel || nav == marrow.Nav.Confirm {
+            s.about_open = false
+            return .Redraw
+        }
+        return .None
+    }
+    if s.tab == 3u64 {
+        let nav = marrow.nav(ev)
+        if nav == marrow.Nav.Confirm {
+            say_hello(mut s)
+            return .Redraw
+        }
+        if nav == marrow.Nav.Cancel {
+            s.tab = 0
+            return .Redraw
+        }
+        let _ = marrow.feed_input(mut s.name, ev)
+        return .Redraw
+    }
+    if marrow.is_quit_key(ev) {
+        return .Quit
+    }
+    if marrow.is_char(ev, 49u32) {
+        s.tab = 0
+        return .Redraw
+    }
+    if marrow.is_char(ev, 50u32) {
+        s.tab = 1
+        return .Redraw
+    }
+    if marrow.is_char(ev, 51u32) {
+        s.tab = 2
+        return .Redraw
+    }
+    if marrow.is_char(ev, 52u32) {
+        s.tab = 3
+        return .Redraw
+    }
+    if marrow.is_char(ev, 47u32) {
+        marrow.PaletteState.open_palette(mut s.palette)
+        return .Redraw
+    }
+    if marrow.is_char(ev, 97u32) {
+        s.about_open = true
+        return .Redraw
+    }
+    if marrow.is_char(ev, 120u32) {
+        s.confirm_open = true
+        return .Redraw
+    }
+    if s.tab == 1u64 {
+        if marrow.ListState.handle_key(mut s.list, ev, LIST_COUNT, 8u64) {
+            return .Redraw
+        }
+        if marrow.is_char(ev, 43u32) || marrow.is_char(ev, 61u32) {
+            return update(mut s, Msg.VolUp)
+        }
+        if marrow.is_char(ev, 45u32) {
+            return update(mut s, Msg.VolDown)
+        }
+    }
+    if s.tab == 2u64 {
+        if marrow.table_key(mut s.table, ev, ROW_COUNT, 8u64) {
+            return .Redraw
+        }
+    }
+    .None
+}
+
+pub fn main() -> u8 {
+    provide {
+        std.sys.Host,
+        std.os.Libc,
+        std.os.ExitCleanup,
+        terminal.HostSys,
+        terminal.TermWakeCtlSys,
+    } {
+        let state = init()
+        marrow.run(
+            mut state,
+            marrow.Config { title: "marrow showcase", tick_ms: 120u64 },
+            { mut s, mut v => view(mut s, mut v) },
+            { mut s, move m => update(mut s, m) },
+            { mut s, ev, b => on_key(mut s, ev, b) },
+        )
+    }
+}
+
+test "showcase update switches tabs and resets" {
+    let s = init()
+    update(mut s, Msg.SetTab { i: 2u64 })
+    assert s.tab == 2u64
+    update(mut s, Msg.AddProgress)
+    assert s.progress == 520u16
+    update(mut s, Msg.ConfirmYes)
+    assert s.progress == 0u16
+    assert !s.confirm_open
+}

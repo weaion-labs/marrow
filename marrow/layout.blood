@@ -1,0 +1,104 @@
+/// Semantic layout helpers. These are thin, zero-cost descriptions over the
+/// retained `tui` flex layout: they emit the same nodes a hand-written
+/// `v.col`/`v.row` would, with consistent fill, spacing and surfaces.
+namespace marrow
+
+/// The root screen: a fill/fill column painted with the base background.
+/// Every marrow app's `view` usually starts here.
+pub fn screen<Msg>(mut v: tui.View<Msg>, body: (mut tui.View<Msg>) -> ()) {
+    let th = v.theme()
+    let g = v.open_col(tui.Box {
+        width: .Fill,
+        height: .Fill,
+        background: th.base,
+    })
+    defer v.end(move g)
+    body(mut v)
+}
+
+/// A centered region that fills the screen and centers its (usually fixed
+/// width) child on both axes.
+pub fn center<Msg>(mut v: tui.View<Msg>, body: (mut tui.View<Msg>) -> ()) {
+    let g = v.open_col(tui.Box {
+        width: .Fill,
+        height: .Fill,
+        justify: .Center,
+        align: .Center,
+    })
+    defer v.end(move g)
+    body(mut v)
+}
+
+/// A vertical stack with a fixed `gap` between children.
+pub fn vstack<Msg>(mut v: tui.View<Msg>, gap: u8, body: (mut tui.View<Msg>) -> ()) {
+    let g = v.open_col(tui.Box { gap })
+    defer v.end(move g)
+    body(mut v)
+}
+
+/// A horizontal stack with a fixed `gap` between children.
+pub fn hstack<Msg>(mut v: tui.View<Msg>, gap: u8, body: (mut tui.View<Msg>) -> ()) {
+    let g = v.open_row(tui.Box { gap })
+    defer v.end(move g)
+    body(mut v)
+}
+
+/// A fill/fill column used to make a main content region expand.
+pub fn grow<Msg>(mut v: tui.View<Msg>, body: (mut tui.View<Msg>) -> ()) {
+    let g = v.open_col(tui.Box { width: .Fill, height: .Fill })
+    defer v.end(move g)
+    body(mut v)
+}
+
+/// A column with uniform `padding` on every side.
+pub fn padded<Msg>(mut v: tui.View<Msg>, padding: u8, body: (mut tui.View<Msg>) -> ()) {
+    let g = v.open_col(tui.Box { padding: tui.Insets.all(padding) })
+    defer v.end(move g)
+    body(mut v)
+}
+
+/// A column with independent horizontal and vertical padding.
+pub fn padded_xy<Msg>(mut v: tui.View<Msg>, horizontal: u8, vertical: u8, body: (mut tui.View<Msg>) -> ()) {
+    let g = v.open_col(tui.Box { padding: tui.Insets.xy(horizontal, vertical) })
+    defer v.end(move g)
+    body(mut v)
+}
+
+/// A fixed-width sidebar beside a flexible main region, both filling height.
+/// `sidebar` receives a sunken surface; `main` fills the remaining width.
+pub fn sidebar<Msg>(
+    mut v: tui.View<Msg>,
+    width: u16,
+    sidebar_body: (mut tui.View<Msg>) -> (),
+    main_body: (mut tui.View<Msg>) -> (),
+) {
+    let th = v.theme()
+    let root = v.open_row(tui.Box { width: .Fill, height: .Fill })
+    let side = v.open_col(tui.Box {
+        width: .fixed(width),
+        height: .Fill,
+        background: th.sunken,
+    })
+    sidebar_body(mut v)
+    v.end(move side)
+    let main = v.open_col(tui.Box { width: .Fill, height: .Fill })
+    main_body(mut v)
+    v.end(move main)
+    v.end(move root)
+}
+
+/// A vertical scrolling region that fills its parent and shows a scrollbar.
+pub fn scroll_area<Msg>(mut v: tui.View<Msg>, key: str, body: (mut tui.View<Msg>) -> ()) {
+    let g = v.open_scroll(key, tui.Scroll {
+        width: .Fill,
+        height: .Fill,
+        scrollbar: true,
+    })
+    defer v.end(move g)
+    body(mut v)
+}
+
+/// A flexible spacer that grows along both axes.
+pub fn spring<Msg>(mut v: tui.View<Msg>) {
+    v.spacer(.Fill, .Fill)
+}

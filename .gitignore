@@ -1,0 +1,19 @@
+.blood/
+*.exe
+*.dll
+*.pdb
+*.lib
+*.exp
+*.o
+*.obj
+
+# Rust comparison harness
+target/
+Cargo.lock
+
+# Editor / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
