@@ -1,0 +1,84 @@
+/// Warm-frame allocation guards.
+///
+/// The retained renderer reuses slab, scratch, glyph and encoder buffers, so a
+/// static view allocates nothing after the first frames. Dynamic views still
+/// allocate while building their own strings and vectors; those are bounded by
+/// the component tree, not by the renderer. These tests pin both properties so
+/// a change cannot silently reintroduce per-frame renderer allocation or a
+/// runaway amount of view construction.
+namespace marrow
+
+@derive(Copy)
+enum PerfMsg {
+    Noop,
+}
+
+const STATIC_WARM_FRAMES: u64 = 6u64
+const MEASURED_FRAMES: u64 = 4u64
+/// Generous ceiling for the small representative dynamic view below. The
+/// measured value on Blood 0.0.25 is ~13 allocations per frame.
+const RICH_FRAME_BUDGET: u64 = 64u64
+
+fn static_perf_view(mut v: tui.View<PerfMsg>) {
+    screen(mut v) { mut v =>
+        header(mut v, "Static")
+        v.text("unchanging label")
+        button_primary(mut v, "b", "Go", PerfMsg.Noop)
+    }
+}
+
+fn rich_perf_view(mut v: tui.View<PerfMsg>) {
+    let headers = Vec.with_capacity<str>(3u64)
+    headers.push("A")
+    headers.push("B")
+    headers.push("C")
+    let rows = Vec.with_capacity<Vec<str>>(8u64)
+    for i in 0..8u64 {
+        let row = Vec.with_capacity<str>(3u64)
+        row.push("name-${i}")
+        row.push("${i * 7u64}")
+        row.push("ok")
+        rows.push(row)
+    }
+    let values = Vec.with_capacity<u64>(12u64)
+    for i in 0..12u64 {
+        values.push(i)
+    }
+    screen(mut v) { mut v =>
+        header_sub(mut v, "Marrow perf", "representative frame")
+        hstack(mut v, 1u8) { mut v =>
+            stat(mut v, "s1", "USERS", "12k", Tone.Accent)
+            stat(mut v, "s2", "CPU", "42%", Tone.Ok)
+        }
+        card(mut v, "c") { mut v =>
+            sparkline(mut v, values)
+            data_table(mut v, "t", headers, rows, table_state(), 8u64)
+        }
+    }
+}
+
+test "static warm frames allocate zero times" {
+    let app = tui.TestApp.new<PerfMsg>(120u16, 40u16)
+    for _ in 0..STATIC_WARM_FRAMES {
+        app.draw { mut v => static_perf_view(mut v) }
+    }
+    for _ in 0..MEASURED_FRAMES {
+        let before = std.perf.heap_allocs()
+        app.draw { mut v => static_perf_view(mut v) }
+        let delta = std.perf.heap_allocs() - before
+        assert delta == 0u64
+    }
+}
+
+test "rich view stays within per-frame allocation budget" {
+    let app = tui.TestApp.new<PerfMsg>(120u16, 40u16)
+    for _ in 0..STATIC_WARM_FRAMES {
+        app.draw { mut v => rich_perf_view(mut v) }
+    }
+    for _ in 0..MEASURED_FRAMES {
+        let before = std.perf.heap_allocs()
+        app.draw { mut v => rich_perf_view(mut v) }
+        let delta = std.perf.heap_allocs() - before
+        assert delta <= RICH_FRAME_BUDGET
+    }
+}

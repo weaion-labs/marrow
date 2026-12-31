@@ -105,17 +105,23 @@ Do not leave `audit_*` on the normal render path; they are test-only.
 
 ## Performance / allocation tests
 
-Warm up, then assert steady-state allocations stay flat:
+Measure the allocation delta around one `app.draw` after warming. A static
+tree allocates zero times on warm frames; a dynamic tree has a small, constant
+view-construction cost. `marrow/perf_tests.blood` enforces both:
 
 ```blood
-test "warm frame allocates nothing" {
+test "warm frame allocation budget" {
     let app = tui.TestApp.new<Msg>(120u16, 40u16)
-    app.draw { mut v => dense_view(mut v) }   // warm
+    for _ in 0..6u64 { app.draw { mut v => my_view(mut v) } }
     let before = std.perf.heap_allocs()
-    app.draw { mut v => dense_view(mut v) }   // warm frame
-    assert std.perf.heap_allocs() == before
+    app.draw { mut v => my_view(mut v) }
+    let delta = std.perf.heap_allocs() - before
+    assert delta == 0u64   // static view; use a tight ceiling for dynamic views
 }
 ```
+
+Do not assert zero for a view that interpolates strings or builds `Vec`s;
+assert a tight per-frame budget instead.
 
 Throughput lives in `marrow/benchmarks.blood`; run:
 

@@ -99,13 +99,16 @@ Keep audits out of production render paths.
 
 ## Performance and allocation tests
 
-Warm the frame once, then assert steady-state allocation counts are flat:
+Measure the allocation delta around one `app.draw` after warming. A static
+component tree is allocation-free on warm frames; a dynamic tree has a small,
+constant view-construction cost. `marrow/perf_tests.blood` pins both a zero
+budget for static frames and a ceiling for rich frames:
 
 ```blood
-app.draw { mut v => dense(mut v) }
 let before = std.perf.heap_allocs()
-app.draw { mut v => dense(mut v) }
-assert std.perf.heap_allocs() == before
+app.draw { mut v => my_view(mut v) }
+let delta = std.perf.heap_allocs() - before
+assert delta <= 64   // or == 0 for a fully static view
 ```
 
 Benchmarks live in `marrow/benchmarks.blood`:

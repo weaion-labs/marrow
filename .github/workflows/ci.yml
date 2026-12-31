@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  blood:
+    name: Blood 0.0.25 on Linux
+    runs-on: ubuntu-24.04
+    env:
+      BLOOD_VERSION: 0.0.25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Clang
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang
+
+      - name: Install Blood ${{ env.BLOOD_VERSION }}
+        run: |
+          set -euo pipefail
+          ver="${BLOOD_VERSION}"
+          platform="$(uname -sm)"
+          case "$platform" in
+            "Linux x86_64") host=linux-x86_64 ;;
+            "Linux aarch64") host=linux-arm64 ;;
+            *) echo "Unsupported platform: $platform" >&2; exit 1 ;;
+          esac
+          dir="$HOME/.local/blood"
+          mkdir -p "$HOME/.local"
+          tmp="$(mktemp -d "$HOME/.local/blood.XXXXXX")"
+          archive="blood-$ver-$host.tar.gz"
+          base="https://github.com/anomalyco/blood/releases/download/v$ver"
+          curl -fsSL "$base/$archive" -o "$tmp/$archive"
+          curl -fsSL "$base/SHA256SUMS.txt" -o "$tmp/SHA256SUMS.txt"
+          ( cd "$tmp" && grep "  $archive\$" SHA256SUMS.txt > archive.sha256 && sha256sum -c archive.sha256 )
+          mkdir -m 0755 "$tmp/install"
+          tar -xzf "$tmp/$archive" -C "$tmp/install"
+          test -x "$tmp/install/blood"
+          test -s "$tmp/install/std-store/sysroot.k2"
+          rm -rf "$dir"
+          mv "$tmp/install" "$dir"
+          rm -rf "$tmp"
+          echo "$dir" >> "$GITHUB_PATH"
+
+      - name: Cache Blood package store
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/blood
+          key: blood-${{ env.BLOOD_VERSION }}-pkgs-${{ hashFiles('package.lock') }}
+          restore-keys: |
+            blood-${{ env.BLOOD_VERSION }}-pkgs-
+
+      - name: Version
+        run: blood --version
+
+      - name: Test
+        run: blood test
+
+      - name: Type and ownership check
+        run: blood check
+
+      - name: Lint
+        run: blood lint
+
+      - name: Build examples
+        run: |
+          set -euo pipefail
+          blood build counter.main -o "$RUNNER_TEMP/marrow-counter"
+          blood build showcase.main -o "$RUNNER_TEMP/marrow-showcase"

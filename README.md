@@ -97,9 +97,12 @@ microbenchmarks with non-identical widget trees; see
 [performance](docs/performance.md#same-machine-preliminary-comparison-blood-0025-vs-ratatui-029)
 for the caveats and reproduce both.
 
-The hot path is designed for **zero heap allocations on warm frames** (reused
-slabs, `PaintScratch`, glyph pool and `Bytes` encoder). Verify with
-`std.perf.heap_allocs()` as shown in the testing skill.
+The retained renderer allocates **zero times on warm static frames**, enforced
+by `marrow/perf_tests.blood`; dynamic views spend a small, bounded number of
+allocations while building their own strings and vectors. Reused slabs,
+scratch buffers, the glyph pool and the `Bytes` encoder keep the renderer path
+allocation-free. Measure with `blood bench` and `std.perf.heap_allocs()` as
+shown in the testing guide.
 
 ---
 
