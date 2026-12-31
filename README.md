@@ -6,7 +6,7 @@
 > AI agents.
 
 [![Blood](https://img.shields.io/badge/Blood-0.0.25-crimson)]()
-[![tests](https://img.shields.io/badge/tests-22%20passing-success)]()
+[![CI](https://github.com/weaion-labs/marrow/actions/workflows/ci.yml/badge.svg)](https://github.com/weaion-labs/marrow/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT-blue)]()
 
 Blood is a memory-safe, garbage-collector-free systems language from Anomaly
