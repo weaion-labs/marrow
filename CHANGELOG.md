@@ -9,6 +9,11 @@ Blood and marrow stabilize.
 
 ### Added
 
+- Signature **oxblood & crimson** default theme (`theme_marrow`, `theme_marrow_for`,
+  `resolve_theme`, `ThemePreset`) applied automatically by `marrow.run` with
+  graceful fallback on low-color terminals.
+- Real rendered screenshots of the showcase (Overview, Controls, Data, Command
+  Palette) in `docs/assets/` and embedded in the README.
 - GitHub Actions CI running `blood test`, `blood check`, `blood lint`, and
   example builds on Blood 0.0.25 / Linux.
 - Two warm-frame allocation guards in `marrow/perf_tests.blood`: zero

@@ -199,11 +199,22 @@ marrow.is_left_click(ev)
 
 ## Theming
 
+marrow defaults to the **oxblood & crimson** `Marrow` theme (`Config.theme:
+ThemePreset = .Marrow`), with `Dark` and `Light` presets built in. Low-color
+terminals automatically fall back to a readable dark palette.
+
 ```blood
-let dark  = marrow.theme_dark()
-let light = marrow.theme_light()
-let custom = marrow.with_accent(move dark, tui.Color.hex(0xff5577))
-let fg = marrow.contrast_on(bg, fallback)
+let marrow_th = marrow.theme_marrow()            // default oxblood & crimson
+let dark      = marrow.theme_dark()
+let light     = marrow.theme_light()
+let custom    = marrow.with_accent(move marrow_th, tui.Color.hex(0xff5577))
+let fg        = marrow.contrast_on(bg, fallback)
+```
+
+Select a preset at startup via `marrow.Config`:
+
+```blood
+marrow.Config { title: "my app", theme: .Marrow }  // .Marrow | .Dark | .Light
 ```
 
 Components read `v.theme()` automatically. To restyle a subtree, use

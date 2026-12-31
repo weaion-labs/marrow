@@ -50,6 +50,21 @@ test "theme presets resolve and accent overrides" {
     assert themed.accent.foreground.raw() == accent.raw()
 }
 
+test "marrow crimson theme is default preset" {
+    let cfg = Config {}
+    assert cfg.theme == ThemePreset.Marrow
+    let th = theme_marrow()
+    let resolved = resolve_theme(ThemePreset.Marrow, terminal.ColorDepth.Truecolor)
+    assert th.accent.foreground.raw() == resolved.accent.foreground.raw()
+    assert th.base.raw() == resolved.base.raw()
+    match th.accent.foreground.to_term() {
+        .Rgb { r, g, b } => assert r > g && r > b,
+        _ => assert false,
+    }
+    let mono = theme_marrow_for(terminal.ColorDepth.Mono)
+    assert mono.depth == terminal.ColorDepth.Mono
+}
+
 test "contrast_on picks dark or light ink" {
     let on_white = contrast_on(tui.Color.rgb(255, 255, 255), tui.Color.rgb(0, 0, 0))
     let on_black = contrast_on(tui.Color.rgb(0, 0, 0), tui.Color.rgb(255, 255, 255))

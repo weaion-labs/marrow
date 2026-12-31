@@ -4,7 +4,61 @@
 /// `tui.Theme` semantic tokens (`text`, `title`, `quiet`, `faint`, `accent`,
 /// `ok`, `warn`, `danger`, `border`, surfaces). Components read those tokens,
 /// so swapping a theme restyles the whole application.
+///
+/// The default `marrow` preset is a deep oxblood-and-crimson dark theme tuned
+/// for high contrast and long terminal sessions.
 namespace marrow
+
+/// Built-in semantic theme presets selectable from `Config.theme`.
+@derive(std.Eq, std.Show, Copy)
+pub enum ThemePreset {
+    Marrow,
+    Dark,
+    Light,
+}
+
+/// Resolves the signature oxblood-and-crimson marrow theme at truecolor depth.
+pub fn theme_marrow() -> tui.Theme {
+    theme_marrow_for(terminal.ColorDepth.Truecolor)
+}
+
+/// Resolves the signature oxblood-and-crimson marrow theme for an explicit
+/// terminal color depth. Falls back to `tui.Theme.dark` on low-color terminals
+/// so text remains legible everywhere.
+pub fn theme_marrow_for(depth: terminal.ColorDepth) -> tui.Theme {
+    match depth {
+        .Truecolor => tui.Theme {
+            sunken: tui.Color.rgb(13, 8, 9),
+            base: tui.Color.rgb(20, 12, 14),
+            raised: tui.Color.rgb(32, 18, 21),
+            overlay: tui.Color.rgb(38, 20, 24),
+            selected: tui.Color.rgb(92, 26, 38),
+            text: tui.InkPen { foreground: tui.Color.rgb(240, 228, 226), attributes: 0u16 },
+            title: tui.InkPen { foreground: tui.Color.rgb(255, 240, 238), attributes: ui.tokens.ATTR_BOLD },
+            quiet: tui.InkPen { foreground: tui.Color.rgb(184, 150, 154), attributes: 0u16 },
+            faint: tui.InkPen { foreground: tui.Color.rgb(128, 92, 98), attributes: 0u16 },
+            accent: tui.InkPen { foreground: tui.Color.rgb(228, 72, 92), attributes: ui.tokens.ATTR_BOLD },
+            link: tui.InkPen { foreground: tui.Color.rgb(242, 132, 118), attributes: 0u16 },
+            ok: tui.InkPen { foreground: tui.Color.rgb(134, 214, 158), attributes: 0u16 },
+            warn: tui.InkPen { foreground: tui.Color.rgb(244, 186, 102), attributes: 0u16 },
+            danger: tui.InkPen { foreground: tui.Color.rgb(255, 86, 98), attributes: ui.tokens.ATTR_BOLD },
+            border: tui.Color.rgb(88, 46, 54),
+            border_focus: tui.Color.rgb(228, 72, 92),
+            depth: terminal.ColorDepth.Truecolor,
+            mode: ui.tokens.Theme.Dark,
+        },
+        _ => tui.Theme.dark(depth),
+    }
+}
+
+/// Resolves a `ThemePreset` for an explicit terminal color depth.
+pub fn resolve_theme(preset: ThemePreset, depth: terminal.ColorDepth) -> tui.Theme {
+    match preset {
+        .Marrow => theme_marrow_for(depth),
+        .Dark => tui.Theme.dark(depth),
+        .Light => tui.Theme.light(depth),
+    }
+}
 
 /// Resolves the default dark theme at truecolor depth.
 pub fn theme_dark() -> tui.Theme {

@@ -20,7 +20,26 @@ marrow.run(mut state, marrow.Config { title: "my app" }, view, update, on_key)
 
 No manual raw-mode/alt-screen setup, no wake-channel boilerplate, no event-loop
 plumbing, no lifetimes. Describe your screen from state; marrow and the
-first-party `tui` renderer do the rest.
+first-party `tui` renderer do the rest. Ships with a signature **oxblood &
+crimson** default theme (`ThemePreset.Marrow`, with `Dark` and `Light` presets
+available).
+
+<p align="center">
+  <img src="docs/assets/overview.png" alt="marrow showcase overview in the default oxblood crimson theme" width="900">
+</p>
+
+<details open>
+<summary><b>More screenshots</b> (command palette, data table, controls)</summary>
+
+| Command Palette & Toast | Data Table & Load Bars |
+| :---: | :---: |
+| ![Command palette overlay](docs/assets/palette.png) | ![Data table and load bars](docs/assets/data.png) |
+
+| Interactive Controls & List |
+| :---: |
+| ![Interactive controls and selectable list](docs/assets/controls.png) |
+
+</details>
 
 ---
 
